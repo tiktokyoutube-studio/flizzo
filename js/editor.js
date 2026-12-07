@@ -349,6 +349,7 @@ export class Editor {
     status.textContent = 'بيجهّز الفيديو…';
     prog.classList.remove('hidden');
 
+    let audioLost = false;
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     const ac = new AudioCtx();
     ac.resume().catch(() => { });
@@ -379,7 +380,10 @@ export class Editor {
       sSrc.connect(sGain).connect(dest);
       try { await sEl.play(); } catch (e) { }
     }
-    dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+    // لو المتصفح مانع الصوت (مفيش لمسة حقيقية) منضيفش مسار صوت معلّق، وإلا التسجيل بيقف
+    const audioOk = ac.state === 'running';
+    if (audioOk) dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+    else audioLost = true;
 
     const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus') ? 'video/webm;codecs=vp9,opus'
       : MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus') ? 'video/webm;codecs=vp8,opus' : 'video/webm';
@@ -404,7 +408,6 @@ export class Editor {
       try { vEl.currentTime = t; } catch (e) { fin(); }
     });
 
-    let audioLost = false;
     const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     for (let i = 0; i < segs.length; i++) {
       const [a, b] = segs[i];
