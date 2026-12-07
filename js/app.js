@@ -1,10 +1,10 @@
 // app.js — shell: boot, navigation, feed, comments/share/why sheets
 import { $, $$, h, esc, toast, timeAgo, fmtCount, avatarHTML, linkify, ICON, openSheet, closeSheet, closeAllSheets, spinner } from './ui.js';
-import { makeStore, LICENCES } from './store.js';
+import { makeStore, LICENCES } from './store.js?v=1.2.0';
 import { rank, followingFeed } from './recs.js';
 import { ctx } from './ctx.js';
 import { openSoundSheet } from './sounds.js';
-import * as screens from './screens.js?v=1.1.8';
+import * as screens from './screens.js?v=1.2.0';
 
 const S = ctx.state;
 const screensEl = ['feed', 'profile', 'search', 'tag', 'notify', 'saved', 'me'];
@@ -318,7 +318,7 @@ function renderComments() {
         <div class="cmeta">@${esc(u.username)} · ${timeAgo(c.createdAt)}</div>
         <div class="ctext">${esc(c.text)}</div>
         <div class="cactions">
-          <button data-act="like" class="${liked ? 'cliked' : ''}">${liked ? '❤️' : '🤍'} ${store.comments.likesCount(c.id) || ''}</button>
+          ${store.commentLikes === false ? '' : `<button data-act="like" class="${liked ? 'cliked' : ''}">${liked ? '❤️' : '🤍'} ${store.comments.likesCount(c.id) || ''}</button>`}
           ${isReply ? '' : '<button data-act="reply">رد</button>'}
         </div>
       </div>`;

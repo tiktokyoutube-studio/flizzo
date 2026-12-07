@@ -479,7 +479,12 @@ export class RemoteStore {
 
 export async function makeStore() {
   const cfg = window.FLIZZO || {};
-  const store = cfg.apiBase ? new RemoteStore(cfg.apiBase) : new LocalStore();
+  let store;
+  if (cfg.supabaseUrl && cfg.supabaseKey) {
+    const mod = await import('./store-supabase.js?v=1.2.0');
+    store = new mod.SupabaseStore(cfg);
+  } else if (cfg.apiBase) store = new RemoteStore(cfg.apiBase);
+  else store = new LocalStore();
   if (store instanceof LocalStore) await store._ensureBlobs();
   await store.ready();
   return store;
