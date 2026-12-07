@@ -93,7 +93,9 @@ export class LocalStore {
     this.me = meId ? this.data.users.find(u => u.id === meId) || null : null;
     if (!this.me) {
       // first run on this device: join as a fresh account
-      this.me = await this.users.create({ username: 'أنا', displayName: 'أنا', emoji: '🙂', color: '#ff2d55', guest: true });
+      const existing = this.data.users.find(u => u.username === 'أنا');
+      this.me = existing || await this.users.create({ username: 'أنا', displayName: 'أنا', emoji: '🙂', color: '#ff2d55', guest: true });
+      await this.setMe(this.me);
     }
     return this;
   }
