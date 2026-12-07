@@ -21,7 +21,7 @@ export class SupabaseStore extends RemoteStore {
     this.base = cfg.supabaseUrl.replace(/\/$/, '');
     this.key = cfg.supabaseKey;
     this.session = null;
-    this.commentLikes = false;   // مفيش جدول لايكات كومنتات في المخطط لسه
+    this.commentLikes = false;   // بيتفعّل تلقائي لما جدول comment_likes يكون موجود
     this.sessionId = localStorage.getItem('flizzo_session_id') ||
       (() => { const s = 's_' + Math.random().toString(36).slice(2, 12); localStorage.setItem('flizzo_session_id', s); return s; })();
     this.data = { users: [], videos: [], likes: [], comments: [], commentLikes: [], follows: [], saves: [], notifs: [], stats: [], events: [], sounds: [] };
@@ -85,9 +85,45 @@ export class SupabaseStore extends RemoteStore {
   async ready() {
     await this.ensureSession();
     this.me = await this.loadMe();
+    this.commentLikes = await this.api('/rest/v1/comment_likes?select=comment_id&limit=1')
+      .then(() => true).catch(() => false);
     await this.refresh();
     return this;
   }
+
+  /* ------------------------------------------------------- email + password */
+  async linkEmail(email, password) {
+    const res = await fetch(this.base + '/auth/v1/user', {
+      method: 'PUT',
+      headers: { apikey: this.key, Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+    const text = await res.text();
+    if (!res.ok) { let m = text.slice(0, 200); try { m = JSON.parse(text).msg || JSON.parse(text).message || m; } catch (e) { } throw new Error(m); }
+    return JSON.parse(text);
+  }
+
+  async changePassword(password) {
+    const res = await fetch(this.base + '/auth/v1/user', {
+      method: 'PUT',
+      headers: { apikey: this.key, Authorization: 'Bearer ' + this.token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password })
+    });
+    const text = await res.text();
+    if (!res.ok) { let m = text.slice(0, 200); try { m = JSON.parse(text).msg || m; } catch (e) { } throw new Error(m); }
+    return JSON.parse(text);
+  }
+
+  async loginEmail(email, password) {
+    const r = await this.authReq('/auth/v1/token?grant_type=password', { email, password });
+    if (!r.access_token) throw new Error('الدخول فشل');
+    this.saveSession(r);
+    this.me = await this.loadMe();
+    await this.refresh();
+    return this.me;
+  }
+
+  get email() { return this.session?.user?.email || ''; }
 
   async loadMe() {
     for (let i = 0; i < 4; i++) {
@@ -105,7 +141,7 @@ export class SupabaseStore extends RemoteStore {
   }
 
   async refresh() {
-    const [profiles, videos, stats, likes, comments, follows, saves, notifs, sounds] = await Promise.all([
+    const [profiles, videos, stats, likes, comments, follows, saves, notifs, sounds, clikes] = await Promise.all([
       this.api('/rest/v1/profiles?select=*&limit=300'),
       this.api('/rest/v1/videos?select=*&order=created_at.desc&limit=60'),
       this.api('/rest/v1/video_stats?select=video_id,views,likes,comments,shares'),
@@ -114,7 +150,8 @@ export class SupabaseStore extends RemoteStore {
       this.api('/rest/v1/follows?select=follower_id,following_id,created_at&limit=2000'),
       this.api('/rest/v1/saves?select=user_id,video_id,created_at&limit=1000'),
       this.api('/rest/v1/notifications?select=*&order=created_at.desc&limit=50'),
-      this.api('/rest/v1/sounds?select=id,title&limit=200')
+      this.api('/rest/v1/sounds?select=id,title&limit=200'),
+      this.commentLikes ? this.api('/rest/v1/comment_likes?select=user_id,comment_id,created_at&limit=2000') : Promise.resolve([])
     ]);
     const snd = {};
     for (const s of sounds || []) snd[s.id] = s.title;
@@ -130,7 +167,7 @@ export class SupabaseStore extends RemoteStore {
       videos: vids,
       likes: (likes || []).map(l => ({ id: l.user_id + '_' + l.video_id, videoId: l.video_id, userId: l.user_id, createdAt: ms(l.created_at) })),
       comments: (comments || []).map(c => ({ id: c.id, videoId: c.video_id, userId: c.user_id, parentId: c.parent_id, text: c.body, createdAt: ms(c.created_at) })),
-      commentLikes: [],
+      commentLikes: clikes.map(l => ({ id: l.user_id + '_' + l.comment_id, commentId: l.comment_id, userId: l.user_id, createdAt: ms(l.created_at) })),
       follows: (follows || []).map(f => ({ id: f.follower_id + '_' + f.following_id, followerId: f.follower_id, followingId: f.following_id, createdAt: ms(f.created_at) })),
       saves: (saves || []).map(s => ({ id: s.user_id + '_' + s.video_id, videoId: s.video_id, userId: s.user_id, createdAt: ms(s.created_at) })),
       notifs: (notifs || []).map(n => ({ id: n.id, userId: n.user_id, actorId: n.actor_id, type: n.type, videoId: n.video_id, commentId: n.comment_id, read: n.is_read, createdAt: ms(n.created_at) })),
@@ -278,8 +315,8 @@ export class SupabaseStore extends RemoteStore {
   comments = {
     raw: (videoId) => this.data.comments.filter(c => c.videoId === videoId).sort((a, b) => a.createdAt - b.createdAt),
     count: (videoId) => this.data.comments.filter(c => c.videoId === videoId).length,
-    likesCount: () => 0,
-    likedByMe: () => false,
+    likesCount: (commentId) => this.data.commentLikes.filter(l => l.commentId === commentId).length,
+    likedByMe: (commentId) => this.data.commentLikes.some(l => l.commentId === commentId && l.userId === this.uid),
     add: async (videoId, text, parentId = null) => {
       const body = String(text || '').trim();
       if (!body) return null;
@@ -298,7 +335,18 @@ export class SupabaseStore extends RemoteStore {
       }
       return c;
     },
-    toggleLike: async () => false
+    toggleLike: async (commentId) => {
+      if (!this.commentLikes) return false;
+      const i = this.data.commentLikes.findIndex(l => l.commentId === commentId && l.userId === this.uid);
+      if (i >= 0) {
+        this.data.commentLikes.splice(i, 1);
+        await this.api(`/rest/v1/comment_likes?user_id=eq.${this.uid}&comment_id=eq.${commentId}`, { method: 'DELETE' });
+        return false;
+      }
+      this.data.commentLikes.push({ id: this.uid + '_' + commentId, commentId, userId: this.uid, createdAt: Date.now() });
+      await this.api('/rest/v1/comment_likes', { method: 'POST', body: { user_id: this.uid, comment_id: commentId } });
+      return true;
+    }
   };
 
   follows = {

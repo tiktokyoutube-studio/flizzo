@@ -1,10 +1,10 @@
 // app.js — shell: boot, navigation, feed, comments/share/why sheets
 import { $, $$, h, esc, toast, timeAgo, fmtCount, avatarHTML, linkify, ICON, openSheet, closeSheet, closeAllSheets, spinner } from './ui.js';
-import { makeStore, LICENCES } from './store.js?v=1.2.1';
+import { makeStore, LICENCES } from './store.js?v=1.2.2';
 import { rank, followingFeed } from './recs.js';
 import { ctx } from './ctx.js';
 import { openSoundSheet } from './sounds.js';
-import * as screens from './screens.js?v=1.2.1';
+import * as screens from './screens.js?v=1.2.2';
 
 const S = ctx.state;
 const screensEl = ['feed', 'profile', 'search', 'tag', 'notify', 'saved', 'me'];
@@ -322,7 +322,8 @@ function renderComments() {
           ${isReply ? '' : '<button data-act="reply">رد</button>'}
         </div>
       </div>`;
-    el.querySelector('[data-act="like"]').addEventListener('click', async () => {
+    const lk = el.querySelector('[data-act="like"]');
+    if (lk) lk.addEventListener('click', async () => {
       await store.comments.toggleLike(c.id); renderComments();
     });
     const rb = el.querySelector('[data-act="reply"]');

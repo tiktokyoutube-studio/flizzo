@@ -1,5 +1,5 @@
 // screens.js — profile, search, hashtag, notifications, saved, me, upload, auth
-import { Editor } from './editor.js?v=1.2.1';
+import { Editor } from './editor.js?v=1.2.2';
 import { soundsOf } from './analytics.js';
 import { takePendingSound } from './sounds.js';
 import { $, $$, h, esc, toast, timeAgo, fmtCount, avatarHTML, linkify, ICON, openSheet, closeSheet, spinner } from './ui.js';
@@ -500,34 +500,40 @@ export function renderAuth(mode = 'accounts') {
 
   if (store.mode === 'shared') {
     title.textContent = 'الحساب';
+    const linked = store.email || '';
     body.innerHTML = `
       <div class="auth-form">
-        <h3>دخول بحسابك</h3>
-        <input id="a-user" placeholder="اسم المستخدم" autocomplete="username">
-        <input id="a-pass" type="password" placeholder="كلمة السر" autocomplete="current-password">
+        <p style="font-size:13px;color:#9a9aa8;margin:0 0 10px">انت داخل كضيف. الحساب ده شغال على طول، بس مربوط بالجهاز. لو عايز نفس الحساب على الموبايل واللابتوب، اربطه بإيميل وكلمة سر — فيديوهاتك ولايكاتك هتفضل معاك.</p>
+        ${linked ? `<div class="up-note">الإيميل المرتبط: ${esc(linked)}</div>` : ''}
+        <h3>${linked ? 'تغيير كلمة السر' : 'اربط الحساب بإيميل'}</h3>
+        ${linked ? '' : '<input id="a-email" type="email" placeholder="الإيميل" autocomplete="email">'}
+        <input id="a-pass2" type="password" placeholder="كلمة سر (6 حروف على الأقل)" autocomplete="new-password">
         <div class="auth-err" id="a-err"></div>
-        <button class="btn" id="a-login">دخول</button>
-        <h3 style="margin-top:10px">أو اعمل حساب جديد</h3>
-        <input id="a-user2" placeholder="اسم مستخدم جديد">
-        <input id="a-name2" placeholder="الاسم الظاهر">
-        <input id="a-pass2" type="password" placeholder="كلمة السر (6 حروف على الأقل)">
-        <button class="btn dark" id="a-signup">إنشاء حساب</button>
-        <button class="btn ghost" id="a-logout">تسجيل خروج</button>
+        <button class="btn" id="a-link">${linked ? 'احفظ كلمة السر' : 'اربط الإيميل'}</button>
+        <h3 style="margin-top:16px">عندك حساب على جهاز تاني؟</h3>
+        <input id="a-email2" type="email" placeholder="الإيميل" autocomplete="email">
+        <input id="a-pass3" type="password" placeholder="كلمة السر" autocomplete="current-password">
+        <button class="btn dark" id="a-login">تسجيل الدخول</button>
       </div>`;
+    const err = (e) => { $('#a-err').textContent = e.message || String(e); };
+    $('#a-link').addEventListener('click', async () => {
+      const pass = $('#a-pass2').value;
+      try {
+        if (store.email) {
+          await store.changePassword(pass);
+          toast('كلمة السر اتغيرت');
+        } else {
+          const email = $('#a-email').value.trim();
+          const r = await store.linkEmail(email, pass);
+          toast(r.confirmation_sent_at || r.email ? 'بعتنالك إيميل تأكيد — افتحه واضغط اللينك' : 'تم الربط');
+        }
+      } catch (e) { err(e); }
+    });
     $('#a-login').addEventListener('click', async () => {
       try {
-        await store.login({ username: $('#a-user').value.trim(), password: $('#a-pass').value });
+        await store.loginEmail($('#a-email2').value.trim(), $('#a-pass3').value);
         ctx.me = store.me; toast('أهلاً بيك'); closeSheet('sheet-auth'); refreshAll();
-      } catch (e) { $('#a-err').textContent = e.message; }
-    });
-    $('#a-signup').addEventListener('click', async () => {
-      try {
-        await store.signup({ username: $('#a-user2').value.trim(), displayName: $('#a-name2').value.trim() || $('#a-user2').value.trim(), password: $('#a-pass2').value });
-        ctx.me = store.me; toast('الحساب اتعمل'); closeSheet('sheet-auth'); refreshAll();
-      } catch (e) { $('#a-err').textContent = e.message; }
-    });
-    $('#a-logout').addEventListener('click', async () => {
-      await store.logout(); ctx.me = store.me; closeSheet('sheet-auth'); toast('خرجت'); refreshAll();
+      } catch (e) { err(e); }
     });
     openSheet('sheet-auth');
     return;
