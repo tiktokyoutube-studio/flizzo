@@ -1,5 +1,5 @@
 // sw.js — offline shell for Flizzo
-const CACHE = 'flizzo-v4';
+const CACHE = 'flizzo-v5';
 const SHELL = [
   './', 'index.html', 'css/style.css',
   'js/app.js', 'js/screens.js', 'js/store.js', 'js/db.js', 'js/ui.js', 'js/recs.js', 'js/ctx.js', 'js/config.js',
@@ -23,6 +23,17 @@ self.addEventListener('fetch', (e) => {
 
   if (req.mode === 'navigate' || url.pathname.endsWith('/index.html')) {
     e.respondWith(fetch(req).catch(() => caches.match('index.html')));
+    return;
+  }
+  // JS/CSS: الشبكة الأول عشان التحديثات توصل، والكاش كخطة بديلة لو مفيش نت
+  if (/\.(js|css|webmanifest)$/.test(url.pathname)) {
+    e.respondWith(fetch(req).then(res => {
+      if (res.ok) {
+        const copy = res.clone();
+        caches.open(CACHE).then(c => c.put(req, copy)).catch(() => { });
+      }
+      return res;
+    }).catch(() => caches.match(req)));
     return;
   }
   e.respondWith(
