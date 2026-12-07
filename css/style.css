@@ -304,3 +304,16 @@ a{color:var(--accent-2);text-decoration:none}
 .snd-player video{max-width:100%;max-height:100%;background:#000}
 .snd-player-x{position:absolute;top:14px;left:14px;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;border:0;font-size:16px;cursor:pointer}
 .muted{color:#9a9aa8;font-size:13px}
+
+/* ---------------- التحليلات ---------------- */
+.an-tot{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:4px 0 10px}
+.an-cell{background:#15151b;border:1px solid #22222b;border-radius:12px;padding:10px 6px;text-align:center}
+.an-cell b{display:block;font-size:17px;color:#fff}
+.an-cell span{font-size:11px;color:#9a9aa8}
+.an-note{font-size:11.5px;color:#8b8b98;padding:0 2px 12px;line-height:1.5}
+.an-list{display:flex;flex-direction:column;gap:8px}
+.an-row{display:flex;gap:10px;background:#12121a;border:1px solid #20202a;border-radius:12px;padding:8px}
+.an-row img{width:44px;height:60px;object-fit:cover;border-radius:8px;background:#1b1b22;flex:0 0 auto}
+.an-main{flex:1;min-width:0}
+.an-cap{font-size:12.5px;color:#e8e8ef;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.an-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px 6px;margin-top:6px;font-size:11px;color:#9a9aa8}

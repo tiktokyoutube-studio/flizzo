@@ -1,6 +1,6 @@
 // screens.js — profile, search, hashtag, notifications, saved, me, upload, auth
-import { Editor } from './editor.js?v=1.2.2';
-import { soundsOf } from './analytics.js';
+import { Editor } from './editor.js?v=1.3.0';
+import { soundsOf, videoStats } from './analytics.js';
 import { takePendingSound } from './sounds.js';
 import { $, $$, h, esc, toast, timeAgo, fmtCount, avatarHTML, linkify, ICON, openSheet, closeSheet, spinner } from './ui.js';
 import { LICENCES } from './store.js';
@@ -206,8 +206,9 @@ export function renderMe() {
   const store = st();
   const user = me();
   const body = $('#me-body');
+  const srv = (window.FLIZZO && (window.FLIZZO.supabaseUrl || window.FLIZZO.apiBase)) || '';
   const mode = store.mode === 'shared'
-    ? `مشترك — السيرفر: ${esc(window.FLIZZO.apiBase)}`
+    ? `مشترك — ${esc(String(srv).replace(/^https?:\/\//, ''))}`
     : 'محلي — البيانات على الجهاز ده بس';
   body.innerHTML = `
     <div class="me-card">
@@ -218,6 +219,7 @@ export function renderMe() {
     <div class="me-list">
       <button class="me-item" id="me-accounts"><div class="mi-t">تبديل الحساب<div class="mi-s">${store.mode === 'shared' ? 'تسجيل دخول / إنشاء حساب' : 'حسابات محفوظة على الجهاز'}</div></div><span class="chev">${ICON.chevron}</span></button>
       <button class="me-item" id="me-mode"><div class="mi-t">وضع البيانات<div class="mi-s">${mode}</div></div><span class="chev">${ICON.chevron}</span></button>
+      <button class="me-item" id="me-analytics"><div class="mi-t">التحليلات<div class="mi-s">مشاهدات، لايكات، تعليقات، مشاركات، متوسط المشاهدة</div></div><span class="chev">${ICON.chevron}</span></button>
       <button class="me-item" id="me-licences"><div class="mi-t">تراخيص الفيديوهات<div class="mi-s">الفيديوهات التجريبية كلها مفتوحة المصدر</div></div><span class="chev">${ICON.chevron}</span></button>
       <button class="me-item" id="me-about"><div class="mi-t">عن Flizzo<div class="mi-s">الإصدار ${esc(window.FLIZZO.version)}</div></div><span class="chev">${ICON.chevron}</span></button>
     </div>
@@ -225,6 +227,7 @@ export function renderMe() {
 
   $('#me-edit').addEventListener('click', () => renderAuth('edit'));
   $('#me-accounts').addEventListener('click', () => renderAuth('accounts'));
+  $('#me-analytics').addEventListener('click', () => { openSheet('sheet-analytics'); renderAnalytics(); });
   $('#me-mode').addEventListener('click', () => {
     toast(store.mode === 'shared'
       ? 'متصل بسيرفر مشترك: نفس الحساب والفيديوهات على كل الأجهزة'
@@ -618,3 +621,61 @@ function refreshAll() {
 }
 
 export function init() { /* reserved */ }
+
+/* --------------------------------------------------------------- analytics */
+export function renderAnalytics() {
+  const store = st();
+  const user = me();
+  const body = $('#analytics-body');
+  if (!body) return;
+  const closeBtn = $('#analytics-close');
+  if (closeBtn && !closeBtn.dataset.wired) { closeBtn.dataset.wired = '1'; closeBtn.addEventListener('click', () => closeSheet('sheet-analytics')); }
+
+  const mine = store.videos.byUser(user.id);
+  const num = (x) => { const n = Number(x); return isFinite(n) ? n : 0; };
+  const stat = (v) => {
+    const s = v.stats;
+    if (s) return {
+      views: num(s.views), likes: num(s.likes), comments: num(s.comments), shares: num(s.shares),
+      avgWatchMs: num(s.avg_watch_ms), completion: num(s.completion)
+    };
+    const loc = videoStats(store, v.id);
+    return { views: loc.views, likes: loc.likes, comments: loc.comments, shares: loc.shares, avgWatchMs: loc.avgWatchMs, completion: loc.completion };
+  };
+  const rows = mine.map(v => ({ v, s: stat(v) }));
+  const tot = rows.reduce((a, r) => ({
+    views: a.views + r.s.views, likes: a.likes + r.s.likes, comments: a.comments + r.s.comments, shares: a.shares + r.s.shares,
+    watch: a.watch + r.s.avgWatchMs * r.s.views, weight: a.weight + r.s.views, comp: a.comp + r.s.completion * r.s.views
+  }), { views: 0, likes: 0, comments: 0, shares: 0, watch: 0, weight: 0, comp: 0 });
+  const avgWatch = tot.weight ? tot.watch / tot.weight : 0;
+  const completion = tot.weight ? tot.comp / tot.weight : 0;
+  const mmss = (ms) => { const s = Math.round((ms || 0) / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+
+  body.innerHTML = `
+    <div class="an-tot">
+      <div class="an-cell"><b>${fmtCount(tot.views)}</b><span>مشاهدة</span></div>
+      <div class="an-cell"><b>${fmtCount(tot.likes)}</b><span>لايك</span></div>
+      <div class="an-cell"><b>${fmtCount(tot.comments)}</b><span>تعليق</span></div>
+      <div class="an-cell"><b>${fmtCount(tot.shares)}</b><span>مشاركة</span></div>
+      <div class="an-cell"><b>${mmss(avgWatch)}</b><span>متوسط المشاهدة</span></div>
+      <div class="an-cell"><b>${Math.round(completion * 100)}%</b><span>نسبة الإكمال</span></div>
+    </div>
+    <div class="an-note">الأرقام دي من أحداث حقيقية (مشاهدات ووقت مشاهدة ومشاركات) متسجلة على السيرفر — مفيش أرقام مزوّقة.</div>
+    <div class="an-list">
+      ${rows.length ? rows.map(({ v, s }) => `
+        <div class="an-row">
+          <img src="${esc(v.poster || '')}" alt="">
+          <div class="an-main">
+            <div class="an-cap">${esc((v.caption || 'بدون كابشن').slice(0, 70))}</div>
+            <div class="an-grid">
+              <span>${fmtCount(s.views)} مشاهدة</span>
+              <span>${fmtCount(s.likes)} لايك</span>
+              <span>${fmtCount(s.comments)} تعليق</span>
+              <span>${fmtCount(s.shares)} مشاركة</span>
+              <span>${mmss(s.avgWatchMs)} متوسط</span>
+              <span>${Math.round(s.completion * 100)}% إكمال</span>
+            </div>
+          </div>
+        </div>`).join('') : '<p class="muted" style="padding:16px">لسه مفيش فيديوهات على حسابك — انشر فيديو والأرقام هتظهر هنا.</p>'}
+    </div>`;
+}

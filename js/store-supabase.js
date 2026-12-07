@@ -159,7 +159,8 @@ export class SupabaseStore extends RemoteStore {
     for (const s of stats || []) statMap[s.video_id] = s;
     const vids = (videos || []).map(v => {
       const out = mapVideo(v, snd);
-      out.views = statMap[v.id]?.views || 0;
+      out.stats = statMap[v.id] || null;
+      out.views = Number(statMap[v.id]?.views || 0);
       return out;
     });
     this.data = {
