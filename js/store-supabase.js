@@ -29,6 +29,7 @@ export class SupabaseStore extends RemoteStore {
 
   /* ---------------------------------------------------------------- transport */
   get token() { return this.session?.access_token || this.key; }
+  set token(_v) { /* الوالد بيحط توكن نصّي — إحنا بنستخدم الجلسة بدله */ }
 
   async api(path, { method = 'GET', body, prefer, single } = {}) {
     const headers = { apikey: this.key, Authorization: 'Bearer ' + this.token };
