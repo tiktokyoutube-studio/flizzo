@@ -508,11 +508,11 @@ export function renderAuth(mode = 'accounts') {
       <div class="auth-form">
         <p style="font-size:13px;color:#9a9aa8;margin:0 0 10px">انت داخل كضيف. الحساب ده شغال على طول، بس مربوط بالجهاز. لو عايز نفس الحساب على الموبايل واللابتوب، اربطه بإيميل وكلمة سر — فيديوهاتك ولايكاتك هتفضل معاك.</p>
         ${linked ? `<div class="up-note">الإيميل المرتبط: ${esc(linked)}</div>` : ''}
-        <h3>${linked ? 'تغيير كلمة السر' : 'اربط الحساب بإيميل'}</h3>
+        <h3>${linked ? 'تغيير كلمة السر' : 'إنشاء حساب (بإيميلك وكلمة سر تختارها)'}</h3>
         ${linked ? '' : '<input id="a-email" type="email" placeholder="الإيميل" autocomplete="email">'}
         <input id="a-pass2" type="password" placeholder="كلمة سر (6 حروف على الأقل)" autocomplete="new-password">
         <div class="auth-err" id="a-err"></div>
-        <button class="btn" id="a-link">${linked ? 'احفظ كلمة السر' : 'اربط الإيميل'}</button>
+        <button class="btn" id="a-link">${linked ? 'احفظ كلمة السر' : 'إنشاء الحساب'}</button>
         <h3 style="margin-top:16px">عندك حساب على جهاز تاني؟</h3>
         <input id="a-email2" type="email" placeholder="الإيميل" autocomplete="email">
         <input id="a-pass3" type="password" placeholder="كلمة السر" autocomplete="current-password">
