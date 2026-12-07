@@ -2,6 +2,27 @@
 // نفس شكل RemoteStore بالظبط، فمفيش أي تغيير في الواجهة.
 import { RemoteStore } from './store.js';
 
+
+const AUTH_AR = {
+  invalid_credentials: 'الإيميل أو كلمة السر غلط',
+  email_not_confirmed: 'لسه محتاج تأكد إيميلك — افتح الرسالة واضغط اللينك وبعدها سجّل الدخول',
+  email_exists: 'الإيميل ده معمول بيه حساب قبل كده — استخدم «تسجيل الدخول»',
+  user_already_exists: 'الإيميل ده معمول بيه حساب قبل كده — استخدم «تسجيل الدخول»',
+  weak_password: 'كلمة السر ضعيفة — ٦ حروف على الأقل',
+  over_email_send_rate_limit: 'بعتنالك رسائل كتير — استنى شوية وجرب تاني',
+  same_password: 'كلمة السر الجديدة لازم تختلف عن القديمة'
+};
+function arErr(text, status) {
+  try {
+    const j = JSON.parse(text);
+    const code = j.error_code || j.code;
+    if (AUTH_AR[code]) return AUTH_AR[code];
+    if (AUTH_AR[j.msg]) return AUTH_AR[j.msg];
+    if (j.msg) return j.msg;
+  } catch (e) { }
+  return 'حصل خطأ (' + status + ') — جرب تاني';
+}
+
 const mapUser = (p) => ({
   id: p.id, username: p.username, displayName: p.display_name || p.username, bio: p.bio || '',
   emoji: p.emoji || '🙂', color: p.color || '#ff2d55', createdAt: Date.parse(p.created_at) || Date.now()
@@ -50,7 +71,7 @@ export class SupabaseStore extends RemoteStore {
       body: JSON.stringify(body || {})
     });
     const text = await res.text();
-    if (!res.ok) throw new Error('Auth ' + res.status + ': ' + text.slice(0, 200));
+    if (!res.ok) throw new Error(arErr(text, res.status));
     return JSON.parse(text);
   }
 
@@ -99,7 +120,7 @@ export class SupabaseStore extends RemoteStore {
       body: JSON.stringify({ email, password })
     });
     const text = await res.text();
-    if (!res.ok) { let m = text.slice(0, 200); try { m = JSON.parse(text).msg || JSON.parse(text).message || m; } catch (e) { } throw new Error(m); }
+    if (!res.ok) throw new Error(arErr(text, res.status));
     return JSON.parse(text);
   }
 
@@ -110,7 +131,7 @@ export class SupabaseStore extends RemoteStore {
       body: JSON.stringify({ password })
     });
     const text = await res.text();
-    if (!res.ok) { let m = text.slice(0, 200); try { m = JSON.parse(text).msg || m; } catch (e) { } throw new Error(m); }
+    if (!res.ok) throw new Error(arErr(text, res.status));
     return JSON.parse(text);
   }
 
