@@ -1,5 +1,5 @@
 // screens.js — profile, search, hashtag, notifications, saved, me, upload, auth
-import { Editor } from './editor.js';
+import { Editor } from './editor.js?v=1.1.5';
 import { soundsOf } from './analytics.js';
 import { takePendingSound } from './sounds.js';
 import { $, $$, h, esc, toast, timeAgo, fmtCount, avatarHTML, linkify, ICON, openSheet, closeSheet, spinner } from './ui.js';
