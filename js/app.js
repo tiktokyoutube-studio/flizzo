@@ -3,6 +3,7 @@ import { $, $$, h, esc, toast, timeAgo, fmtCount, avatarHTML, linkify, ICON, ope
 import { makeStore, LICENCES } from './store.js';
 import { rank, followingFeed } from './recs.js';
 import { ctx } from './ctx.js';
+import { openSoundSheet } from './sounds.js';
 import * as screens from './screens.js';
 
 const S = ctx.state;
@@ -74,7 +75,9 @@ function cardFor(v) {
   meta.append(userRow);
   const cap = h('p', { class: 'vcaption', html: linkify(v.caption || '') });
   meta.append(cap);
-  meta.append(h('div', { class: 'vsound', html: `${ICON.music}<span>${esc(v.sound || 'الصوت الأصلي')}</span>` }));
+  const soundBtn = h('button', { class: 'vsound', html: `${ICON.music}<span>${esc(v.sound || 'الصوت الأصلي')}</span>` });
+  soundBtn.addEventListener('click', (e) => { e.stopPropagation(); openSoundSheet(v.soundId || ('snd_' + v.id)); });
+  meta.append(soundBtn);
   if (licence) {
     meta.append(h('div', { class: 'vlicence', html: `🎞️ ${esc(licence.title)} — ${esc(licence.licence)} (${esc(licence.author)})` }));
   }

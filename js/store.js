@@ -101,10 +101,10 @@ export class LocalStore {
   }
 
   async refresh() {
-    const [users, videos, likes, comments, commentLikes, follows, saves, notifs, stats] = await Promise.all(
-      ['users', 'videos', 'likes', 'comments', 'commentLikes', 'follows', 'saves', 'notifs', 'stats'].map(s => db.all(s))
+    const [users, videos, likes, comments, commentLikes, follows, saves, notifs, stats, events] = await Promise.all(
+      ['users', 'videos', 'likes', 'comments', 'commentLikes', 'follows', 'saves', 'notifs', 'stats', 'events'].map(s => db.all(s))
     );
-    this.data = { users, videos, likes, comments, commentLikes, follows, saves, notifs, stats };
+    this.data = { users, videos, likes, comments, commentLikes, follows, saves, notifs, stats, events };
   }
 
   async setMe(user) {
@@ -159,11 +159,11 @@ export class LocalStore {
     list: () => [...this.data.videos].sort((a, b) => b.createdAt - a.createdAt),
     get: (id) => this.data.videos.find(v => v.id === id) || null,
     byUser: (userId) => this.data.videos.filter(v => v.userId === userId).sort((a, b) => b.createdAt - a.createdAt),
-    create: async ({ userId, blob, caption, tags = [], duration = 0, poster = '', licence = null, coverTime = 0 }) => {
+    create: async ({ userId, blob, caption, tags = [], duration = 0, poster = '', licence = null, coverTime = 0, sound = 'الصوت الأصلي', soundId = null, edits = null, mime = '' }) => {
       const id = uid('v');
       const video = {
-        id, userId, caption, tags, duration, poster, licence, coverTime,
-        createdAt: Date.now(), views: 0, sound: 'الصوت الأصلي', local: true
+        id, userId, caption, tags, duration, poster, licence, coverTime, sound, soundId, edits, mime,
+        createdAt: Date.now(), views: 0, local: true
       };
       if (blob) {
         await db.put('blobs', { id, blob });
@@ -178,11 +178,20 @@ export class LocalStore {
       this.data.videos = this.data.videos.filter(v => v.id !== id);
       const u = this._urls.get(id); if (u) { URL.revokeObjectURL(u); this._urls.delete(id); }
     },
-    addView: async (id) => {
+    addView: async (id, extra = {}) => {
       const v = this.data.videos.find(x => x.id === id);
-      if (!v) return; v.views = (v.views || 0) + 1; await db.put('videos', v);
+      if (!v) return;
+      v.views = (v.views || 0) + 1;
+      await db.put('videos', v);
+      await this.persistEvent({ id: uid('e'), type: 'view', videoId: id, userId: this.me?.id || null, createdAt: Date.now(), ...extra });
     }
   };
+
+  async persistEvent(e) {
+    this.data.events = this.data.events || [];
+    if (!this.data.events.some(x => x.id === e.id)) this.data.events.push(e);
+    await db.put('events', e);
+  }
 
   likes = {
     count: (videoId) => this.data.likes.filter(l => l.videoId === videoId).length,

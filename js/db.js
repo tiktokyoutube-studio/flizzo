@@ -1,7 +1,7 @@
 // db.js — minimal IndexedDB wrapper (local mode)
 const DB_NAME = 'flizzo';
-const DB_VERSION = 1;
-export const STORES = ['users', 'videos', 'blobs', 'likes', 'comments', 'commentLikes', 'follows', 'saves', 'notifs', 'stats', 'meta'];
+const DB_VERSION = 2;
+export const STORES = ['users', 'videos', 'blobs', 'likes', 'comments', 'commentLikes', 'follows', 'saves', 'notifs', 'stats', 'meta', 'events'];
 
 let dbp = null;
 export function openDB() {

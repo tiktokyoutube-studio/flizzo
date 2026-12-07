@@ -1,4 +1,7 @@
 // screens.js — profile, search, hashtag, notifications, saved, me, upload, auth
+import { Editor } from './editor.js';
+import { soundsOf } from './analytics.js';
+import { takePendingSound } from './sounds.js';
 import { $, $$, h, esc, toast, timeAgo, fmtCount, avatarHTML, linkify, ICON, openSheet, closeSheet, spinner } from './ui.js';
 import { LICENCES } from './store.js';
 import { ctx } from './ctx.js';
@@ -268,8 +271,104 @@ export function renderUpload() {
   $('#pick-video').addEventListener('click', () => $('#video-file').click());
   $('#video-file').addEventListener('change', (e) => {
     const f = e.target.files[0];
-    if (f) startPreview(f);
+    if (f) startEdit(f);
   });
+}
+
+/* ---------------- محرر: كل التعديلات بتتحوّل لملف واحد حقيقي ---------------- */
+function startEdit(file) {
+  const body = $('#upload-body');
+  if (uploadState.url) URL.revokeObjectURL(uploadState.url);
+  const url = URL.createObjectURL(file);
+  const pending = takePendingSound();
+  uploadState = { file, url, duration: 0, posters: [], cover: 0, blob: null, sound: pending || null, edits: null };
+
+  const sounds = soundsOf(st());
+  body.innerHTML = `
+    <div class="up-form">
+      <div class="up-field">
+        <label>الصوت</label>
+        <select id="ed-sound-pick" class="ed-select">
+          <option value="">الصوت الأصلي للفيديو</option>
+          ${sounds.map(s => `<option value="${esc(s.id)}" ${pending && pending.id === s.id ? 'selected' : ''}>${esc(s.title)} — ${s.count} فيديو</option>`).join('')}
+        </select>
+      </div>
+      <div id="ed-root"></div>
+      <button class="btn ghost" id="up-cancel">اختار فيديو تاني</button>
+    </div>`;
+  $('#up-cancel').addEventListener('click', renderUpload);
+  $('#ed-sound-pick').addEventListener('change', (e) => {
+    const sid = e.target.value;
+    uploadState.sound = sid ? soundsOf(st()).find(s => s.id === sid) : null;
+    mountEditor();
+  });
+  mountEditor();
+}
+
+function mountEditor() {
+  const root = $('#ed-root');
+  root.innerHTML = '';
+  const snd = uploadState.sound;
+  const sound = snd ? { ...snd, audioUrl: st().url(st().videos.get(snd.videoId)) } : null;
+  const ed = new Editor({
+    videoUrl: uploadState.url,
+    duration: uploadState.duration || 0,
+    sound,
+    onDone: (res) => toCaption(res)
+  });
+  ed.mount(root);
+  uploadState.editor = ed;
+}
+
+async function posterFromBlob(blob) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(blob);
+    const v = document.createElement('video');
+    v.src = url; v.muted = true; v.playsInline = true; v.preload = 'auto';
+    let done = false;
+    const finish = (val) => { if (done) return; done = true; URL.revokeObjectURL(url); resolve(val); };
+    v.onloadeddata = () => { try { v.currentTime = 0.05; } catch (e) { finish(''); } };
+    v.onseeked = () => {
+      try {
+        const c = document.createElement('canvas');
+        c.width = 360; c.height = 640;
+        const c2 = c.getContext('2d');
+        const vw = v.videoWidth || 360, vh = v.videoHeight || 640;
+        const sc = Math.max(c.width / vw, c.height / vh);
+        c2.fillStyle = '#000'; c2.fillRect(0, 0, c.width, c.height);
+        c2.drawImage(v, (c.width - vw * sc) / 2, (c.height - vh * sc) / 2, vw * sc, vh * sc);
+        finish(c.toDataURL('image/jpeg', 0.75));
+      } catch (e) { finish(''); }
+    };
+    v.onerror = () => finish('');
+    setTimeout(() => finish(''), 8000);
+  });
+}
+
+async function toCaption(res) {
+  uploadState.blob = res.blob;
+  uploadState.edits = res.state;
+  uploadState.duration = res.duration;
+  const poster = await posterFromBlob(res.blob);
+  uploadState.posters = poster ? [poster] : res.posters;
+  uploadState.cover = 0;
+  const body = $('#upload-body');
+  const outUrl = URL.createObjectURL(res.blob);
+  body.innerHTML = `
+    <div class="up-form">
+      <div class="up-preview"><video src="${outUrl}" controls playsinline></video></div>
+      <div class="up-note">الملف النهائي جاهز: ${(res.blob.size / 1048576).toFixed(1)} ميجا · ${res.duration.toFixed(1)} ثانية${uploadState.sound ? ' · الصوت: ' + esc(uploadState.sound.title) : ''}</div>
+      <div class="up-field">
+        <label>الكابشن (اكتب #هاشتاجات)</label>
+        <textarea id="up-caption" placeholder="اكتب حاجة عن الفيديو... #هاشتاج"></textarea>
+      </div>
+      <div class="up-status" id="up-status"></div>
+      <div class="progress-line hidden" id="up-progress"><i></i></div>
+      <button class="btn" id="up-publish">نشر الفيديو</button>
+      <button class="btn ghost" id="up-back">رجوع للتعديل</button>
+    </div>`;
+  $('#up-publish').addEventListener('click', publish);
+  $('#up-back').addEventListener('click', () => startEdit(uploadState.file));
 }
 
 function startPreview(file) {
@@ -355,13 +454,17 @@ async function publish() {
     const tags = (caption.match(/#([\p{L}\p{N}_]+)/gu) || []).map(t => t.slice(1).toLowerCase());
     await st().videos.create({
       userId: me().id,
-      blob: uploadState.file,
+      blob: uploadState.blob || uploadState.file,
       caption,
       tags,
       duration: uploadState.duration,
       poster: uploadState.posters[uploadState.cover] || uploadState.posters[0] || '',
       coverTime: uploadState.duration * [0, .25, .5, .75, .95][uploadState.cover],
-      licence: null
+      licence: null,
+      sound: uploadState.sound ? uploadState.sound.title : 'الصوت الأصلي',
+      soundId: uploadState.sound ? uploadState.sound.id : null,
+      edits: uploadState.edits,
+      mime: uploadState.blob ? 'video/webm' : (uploadState.file.type || '')
     });
     prog.firstChild.style.width = '100%';
     status.textContent = 'اتنشر ✔';

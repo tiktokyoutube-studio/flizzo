@@ -254,3 +254,53 @@ a{color:var(--accent-2);text-decoration:none}
   .bottom-nav,.topbar,.sheet,.toast{max-width:520px;margin:0 auto}
   .sheet{left:50%;transform:translateX(-50%);right:auto;width:520px}
 }
+
+/* ---------------- محرر الفيديو ---------------- */
+.ed-wrap{display:flex;flex-direction:column;gap:12px}
+.ed-stage{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:9/16;max-height:52vh;display:flex;align-items:center;justify-content:center}
+#ed-canvas{width:100%;height:100%;object-fit:contain;display:block}
+.ed-play{position:absolute;inset:0;margin:auto;width:54px;height:54px;border-radius:50%;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.25);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.ed-play svg{width:26px;height:26px;fill:#fff}
+.ed-body{display:flex;flex-direction:column;gap:12px;padding-bottom:20px}
+.ed-timeline{display:flex;flex-direction:column;gap:8px}
+.ed-track{position:relative;height:34px;border-radius:8px;background:#1b1b22;overflow:hidden;cursor:pointer}
+.ed-sel{position:absolute;top:0;bottom:0;right:0;background:rgba(255,45,85,.22);border-left:2px solid #ff2d55;border-right:2px solid #ff2d55}
+.ed-head{position:absolute;top:0;bottom:0;width:2px;background:#fff;right:0}
+.ed-split-mark{position:absolute;top:0;bottom:0;width:2px;background:#22d3ee;right:0}
+.ed-times{display:flex;justify-content:space-between;font-size:12px;color:#9a9aa8}
+.ed-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ed-mini{flex:1 1 140px;display:flex;flex-direction:column;gap:6px;font-size:12px;color:#c9c9d4}
+.ed-mini input[type=range]{width:100%}
+.ed-chips{display:flex;gap:8px;flex-wrap:wrap}
+.ed-chip{background:#1b1b22;border:1px solid #2a2a33;color:#e8e8ef;border-radius:20px;padding:7px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+.ed-chip.on{background:#ff2d55;border-color:#ff2d55;color:#fff}
+.ed-select{background:#1b1b22;border:1px solid #2a2a33;color:#e8e8ef;border-radius:10px;padding:9px 10px;font-size:13px;font-family:inherit;width:100%}
+.ed-group{display:flex;flex-direction:column;gap:8px}
+.ed-label{font-size:13px;color:#c9c9d4}
+.ed-input{background:#15151b;border:1px solid #2a2a33;color:#fff;border-radius:10px;padding:11px 12px;font-size:14px;font-family:inherit;width:100%}
+.ed-color{width:30px;height:30px;border-radius:50%;border:2px solid #2a2a33;cursor:pointer}
+.ed-color.on{border-color:#fff;box-shadow:0 0 0 2px #ff2d55}
+.ed-status{font-size:13px;color:#9a9aa8;min-height:18px}
+.ed-status.err{color:#ff6b81}
+.up-note{font-size:12.5px;color:#9a9aa8;background:#15151b;border-radius:10px;padding:10px 12px}
+
+/* ---------------- الأصوات ---------------- */
+.snd-head{display:flex;gap:12px;align-items:center;padding:4px 0 14px}
+.snd-cover{width:64px;height:64px;border-radius:14px;background:linear-gradient(135deg,#ff2d55,#7c3aed);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.snd-cover.sm{width:44px;height:44px;border-radius:10px}
+.snd-cover svg{width:28px;height:28px;fill:#fff}
+.snd-cover.sm svg{width:20px;height:20px}
+.snd-title{font-size:16px;font-weight:700;color:#fff}
+.snd-sub{font-size:12.5px;color:#9a9aa8;margin-top:3px}
+.snd-actions{display:flex;gap:8px;margin-bottom:14px}
+.snd-list{display:flex;flex-direction:column;gap:6px}
+.snd-row{display:flex;gap:10px;align-items:center;width:100%;background:none;border:0;padding:8px 4px;text-align:right;cursor:pointer;font-family:inherit;border-radius:10px}
+.snd-row:active{background:#15151b}
+.snd-row img{width:42px;height:56px;object-fit:cover;border-radius:8px;background:#1b1b22;flex:0 0 auto}
+.snd-row-main{flex:1;min-width:0}
+.snd-row-cap{color:#fff;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.snd-row-sub{color:#9a9aa8;font-size:12px;margin-top:3px}
+.snd-player{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:9999;display:flex;align-items:center;justify-content:center}
+.snd-player video{max-width:100%;max-height:100%;background:#000}
+.snd-player-x{position:absolute;top:14px;left:14px;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;border:0;font-size:16px;cursor:pointer}
+.muted{color:#9a9aa8;font-size:13px}
