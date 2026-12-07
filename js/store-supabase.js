@@ -427,6 +427,50 @@ export class SupabaseStore extends RemoteStore {
     setNotInterested: async () => { }
   };
 
+  msgs = {
+    boot: async () => {
+      const [convs, msgs] = await Promise.all([
+        this.api('/rest/v1/conversations?select=id,created_at,conversation_members(user_id,last_read_at)&order=created_at.desc&limit=50'),
+        this.api('/rest/v1/messages?select=id,conversation_id,sender_id,body,video_id,created_at&order=created_at.asc&limit=300')
+      ]);
+      return {
+        convs: (convs || []).map(c => ({
+          id: c.id, createdAt: c.created_at,
+          members: (c.conversation_members || []).map(m => ({ userId: m.user_id, lastReadAt: m.last_read_at }))
+        })),
+        msgs: (msgs || []).map(m => ({
+          id: m.id, conversationId: m.conversation_id, senderId: m.sender_id,
+          body: m.body, videoId: m.video_id, createdAt: m.created_at
+        }))
+      };
+    },
+    thread: async (convId) => {
+      const rows = await this.api(`/rest/v1/messages?select=id,conversation_id,sender_id,body,video_id,created_at&conversation_id=eq.${convId}&order=created_at.asc&limit=200`);
+      return (rows || []).map(m => ({ id: m.id, conversationId: m.conversation_id, senderId: m.sender_id, body: m.body, videoId: m.video_id, createdAt: m.created_at }));
+    },
+    send: async (convId, body, videoId = null) => {
+      const row = await this.api('/rest/v1/messages', {
+        method: 'POST', prefer: 'return=representation',
+        body: { conversation_id: convId, sender_id: this.uid, body, video_id: videoId }
+      });
+      const m = Array.isArray(row) ? row[0] : row;
+      return { id: m.id, conversationId: m.conversation_id, senderId: m.sender_id, body: m.body, videoId: m.video_id, createdAt: m.created_at };
+    },
+    markRead: (convId) => this.api(`/rest/v1/conversation_members?conversation_id=eq.${convId}&user_id=eq.${this.uid}`, {
+      method: 'PATCH', body: { last_read_at: new Date().toISOString() }
+    }),
+    start: async (userId) => {
+      const conv = await this.api('/rest/v1/rpc/start_conversation', { method: 'POST', body: { other: userId } });
+      return typeof conv === 'string' ? conv : (conv && conv.id) || null;
+    },
+    block: (userId) => this.api('/rest/v1/blocks', { method: 'POST', prefer: 'return=minimal', body: { blocker_id: this.uid, blocked_id: userId } }),
+    mute: (userId) => this.api('/rest/v1/mutes', { method: 'POST', prefer: 'return=minimal', body: { user_id: this.uid, muted_id: userId } }),
+    report: (type, id, reason = '') => this.api('/rest/v1/reports', {
+      method: 'POST', prefer: 'return=minimal',
+      body: { reporter_id: this.uid, target_type: type, target_id: id, reason }
+    })
+  };
+
   async persistEvent(e) {
     this.data.events = this.data.events || [];
     if (!this.data.events.some(x => x.id === e.id)) this.data.events.push(e);

@@ -6,5 +6,5 @@ window.FLIZZO = {
   supabaseUrl: "https://dzwibwzmuiuvrnxbrgbo.supabase.co",
   supabaseKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR6d2lid3ptdWl1dnJueGJyZ2JvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2NTA2OTksImV4cCI6MjExMjIyNjY5OX0.dDnWoXDmsMCWXUnxu0p6GJonrsVCogRxgVUKgoEdyA4",
   apiBase: "",
-  version: "1.3.3"
+  version: "1.4.0"
 };

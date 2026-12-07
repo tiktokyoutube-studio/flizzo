@@ -2,6 +2,7 @@
 import { Editor } from './editor.js?v=1.3.0';
 import { soundsOf, videoStats } from './analytics.js';
 import { takePendingSound } from './sounds.js';
+import { openMessages, messageUser } from './messages.js';
 import { $, $$, h, esc, toast, timeAgo, fmtCount, avatarHTML, linkify, ICON, openSheet, closeSheet, spinner } from './ui.js';
 import { LICENCES } from './store.js';
 import { ctx } from './ctx.js';
@@ -41,7 +42,8 @@ export function renderProfile(userId) {
       ? `<button class="btn dark" id="p-edit">تعديل الملف</button>
              <button class="btn ghost icon-only" id="p-switch">تبديل الحساب</button>`
       : `<button class="btn ${isFollowing ? 'dark' : ''}" id="p-follow">${isFollowing ? 'متابَع' : 'متابعة'}</button>
-             <button class="btn ghost icon-only" id="p-share">مشاركة</button>`}
+             <button class="btn ghost icon-only" id="p-share">مشاركة</button>
+             <button class="btn ghost icon-only" id="p-msg">رسالة</button>`}
       </div>
     </div>
     <div class="ptabs">
@@ -78,6 +80,8 @@ export function renderProfile(userId) {
     paint(b.dataset.ptab);
   }));
 
+  const msgBtn = $('#p-msg');
+  if (msgBtn) msgBtn.addEventListener('click', () => messageUser(ctx.state.viewingUserId));
   const followBtn = $('#p-follow');
   if (followBtn) followBtn.addEventListener('click', async () => {
     const nowFollowing = await store.follows.toggle(user.id);
@@ -219,6 +223,7 @@ export function renderMe() {
     <div class="me-list">
       <button class="me-item" id="me-accounts"><div class="mi-t">تبديل الحساب<div class="mi-s">${store.mode === 'shared' ? 'تسجيل دخول / إنشاء حساب' : 'حسابات محفوظة على الجهاز'}</div></div><span class="chev">${ICON.chevron}</span></button>
       <button class="me-item" id="me-mode"><div class="mi-t">وضع البيانات<div class="mi-s">${mode}</div></div><span class="chev">${ICON.chevron}</span></button>
+      <button class="me-item" id="me-msgs"><div class="mi-t">الرسائل<div class="mi-s">محادثاتك 1:1</div></div><span class="chev">${ICON.chevron}</span></button>
       <button class="me-item" id="me-analytics"><div class="mi-t">التحليلات<div class="mi-s">مشاهدات، لايكات، تعليقات، مشاركات، متوسط المشاهدة</div></div><span class="chev">${ICON.chevron}</span></button>
       <button class="me-item" id="me-licences"><div class="mi-t">تراخيص الفيديوهات<div class="mi-s">الفيديوهات التجريبية كلها مفتوحة المصدر</div></div><span class="chev">${ICON.chevron}</span></button>
       <button class="me-item" id="me-about"><div class="mi-t">عن Flizzo<div class="mi-s">الإصدار ${esc(window.FLIZZO.version)}</div></div><span class="chev">${ICON.chevron}</span></button>
@@ -228,6 +233,7 @@ export function renderMe() {
   $('#me-edit').addEventListener('click', () => renderAuth('edit'));
   $('#me-accounts').addEventListener('click', () => renderAuth('accounts'));
   $('#me-analytics').addEventListener('click', () => { openSheet('sheet-analytics'); renderAnalytics(); });
+  $('#me-msgs').addEventListener('click', () => openMessages());
   $('#me-mode').addEventListener('click', () => {
     toast(store.mode === 'shared'
       ? 'متصل بسيرفر مشترك: نفس الحساب والفيديوهات على كل الأجهزة'
