@@ -1,0 +1,511 @@
+// screens.js — profile, search, hashtag, notifications, saved, me, upload, auth
+import { $, $$, h, esc, toast, timeAgo, fmtCount, avatarHTML, linkify, ICON, openSheet, closeSheet, spinner } from './ui.js';
+import { LICENCES } from './store.js';
+import { ctx } from './ctx.js';
+
+const S = ctx.state;
+const st = () => ctx.store;
+const me = () => ctx.me;
+
+/* ------------------------------------------------------------------ profile */
+export function renderProfile(userId) {
+  const store = st();
+  const user = store.users.get(userId) || store.users.get(me().id);
+  S.viewingUserId = user.id;
+  const own = user.id === me().id;
+  const body = $('#profile-body');
+  $('#profile-title').textContent = own ? 'حسابي' : '@' + user.username;
+
+  const vids = store.videos.byUser(user.id);
+  const totalLikes = vids.reduce((n, v) => n + store.likes.count(v.id), 0);
+  const following = store.follows.following(user.id);
+  const followers = store.follows.followers(user.id);
+  const isFollowing = store.follows.has(user.id);
+
+  body.innerHTML = `
+    <div class="profile-head">
+      ${avatarHTML(user, 'pavatar')}
+      <div class="pname">${esc(user.displayName || user.username)}</div>
+      <div class="puser">@${esc(user.username)}</div>
+      ${user.bio ? `<div class="pbio">${esc(user.bio)}</div>` : ''}
+      <div class="pstats">
+        <div class="pstat"><b>${fmtCount(following)}</b><span>يتابع</span></div>
+        <div class="pstat"><b>${fmtCount(followers)}</b><span>متابع</span></div>
+        <div class="pstat"><b>${fmtCount(totalLikes)}</b><span>إعجاب</span></div>
+      </div>
+      <div class="pactions">
+        ${own
+      ? `<button class="btn dark" id="p-edit">تعديل الملف</button>
+             <button class="btn ghost icon-only" id="p-switch">تبديل الحساب</button>`
+      : `<button class="btn ${isFollowing ? 'dark' : ''}" id="p-follow">${isFollowing ? 'متابَع' : 'متابعة'}</button>
+             <button class="btn ghost icon-only" id="p-share">مشاركة</button>`}
+      </div>
+    </div>
+    <div class="ptabs">
+      <button class="ptab active" data-ptab="videos">فيديوهات ${vids.length ? '(' + vids.length + ')' : ''}</button>
+      ${own ? '<button class="ptab" data-ptab="saved">محفوظات</button>' : ''}
+    </div>
+    <div id="p-grid-wrap"></div>`;
+
+  const gridFor = (list) => {
+    if (!list.length) return `<div class="grid-empty">${own ? 'لسه مفيش فيديوهات. ارفع أول فيديو من الزرار اللي تحت.' : 'مفيش فيديوهات لسه.'}</div>`;
+    return `<div class="grid">${list.map(v => `
+      <button class="grid-item" data-open-video="${v.id}">
+        <img src="${esc(v.poster || '')}" alt="" loading="lazy">
+        <span class="gi-views">${ICON.views}${fmtCount(v.views || 0)}</span>
+      </button>`).join('')}</div>`;
+  };
+
+  const paint = (tab) => {
+    const wrap = $('#p-grid-wrap');
+    const list = tab === 'saved'
+      ? store.saves.list().map(id => store.videos.get(id)).filter(Boolean)
+      : vids;
+    wrap.innerHTML = gridFor(list);
+    wrap.querySelectorAll('[data-open-video]').forEach(el => el.addEventListener('click', () => {
+      const listIds = list.map(v => v.id);
+      const idx = listIds.indexOf(el.dataset.openVideo);
+      ctx.fns.openFeedWith(list, Math.max(0, idx), 'profile');
+    }));
+  };
+  paint('videos');
+
+  body.querySelectorAll('[data-ptab]').forEach(b => b.addEventListener('click', () => {
+    body.querySelectorAll('[data-ptab]').forEach(x => x.classList.toggle('active', x === b));
+    paint(b.dataset.ptab);
+  }));
+
+  const followBtn = $('#p-follow');
+  if (followBtn) followBtn.addEventListener('click', async () => {
+    const nowFollowing = await store.follows.toggle(user.id);
+    toast(nowFollowing ? 'بقيت متابع @' + user.username : 'ألغيت المتابعة');
+    renderProfile(user.id);
+    ctx.fns.updateNotifBadge();
+  });
+  const editBtn = $('#p-edit');
+  if (editBtn) editBtn.addEventListener('click', () => renderAuth('edit'));
+  const switchBtn = $('#p-switch');
+  if (switchBtn) switchBtn.addEventListener('click', () => renderAuth('accounts'));
+  const shareBtn = $('#p-share');
+  if (shareBtn) shareBtn.addEventListener('click', async () => {
+    const url = location.origin + location.pathname + '#/u/' + user.username;
+    if (navigator.share) { try { await navigator.share({ title: 'Flizzo', text: '@' + user.username + ' على Flizzo', url }); return; } catch { } }
+    try { await navigator.clipboard.writeText(url); toast('رابط الحساب اتنسخ'); } catch { toast(url, 4000); }
+  });
+}
+
+/* ------------------------------------------------------------------- search */
+let searchTimer = null;
+export function renderSearch() {
+  const input = $('#search-input');
+  const paint = () => {
+    const q = input.value.trim();
+    const res = st().search(q);
+    const wrap = $('#search-results');
+    if (S.searchTab === 'videos') {
+      wrap.innerHTML = res.videos.length ? `<div class="grid">${res.videos.map(v => `
+        <button class="grid-item" data-open-video="${v.id}"><img src="${esc(v.poster || '')}" alt=""><span class="gi-views">${ICON.views}${fmtCount(v.views || 0)}</span></button>`).join('')}</div>`
+        : `<div class="hint">مفيش فيديوهات بالكلمة دي</div>`;
+    } else if (S.searchTab === 'users') {
+      wrap.innerHTML = res.users.length ? res.users.map(u => `
+        <div class="user-row" data-open-user="${u.id}">
+          ${avatarHTML(u)}
+          <div class="ur-main"><div class="ur-name">${esc(u.displayName)}</div><div class="ur-sub">@${esc(u.username)} · ${fmtCount(st().follows.followers(u.id))} متابع</div></div>
+          <span style="color:#6d6d7a">${ICON.chevron}</span>
+        </div>`).join('') : `<div class="hint">مفيش حسابات بالاسم ده</div>`;
+    } else {
+      wrap.innerHTML = res.tags.length ? res.tags.map(t => `
+        <div class="tag-row" data-open-tag="${esc(t.tag)}">
+          <div class="tag-ic">#</div>
+          <div class="ur-main"><div class="ur-name">#${esc(t.tag)}</div><div class="ur-sub">${t.count} فيديو</div></div>
+          <span style="color:#6d6d7a">${ICON.chevron}</span>
+        </div>`).join('') : `<div class="hint">مفيش هاشتاجات</div>`;
+    }
+    wrap.querySelectorAll('[data-open-video]').forEach(el => el.addEventListener('click', () => {
+      const list = res.videos;
+      ctx.fns.openFeedWith(list, list.findIndex(v => v.id === el.dataset.openVideo), 'search');
+    }));
+    wrap.querySelectorAll('[data-open-user]').forEach(el => el.addEventListener('click', () => ctx.fns.openProfile(el.dataset.openUser)));
+    wrap.querySelectorAll('[data-open-tag]').forEach(el => el.addEventListener('click', () => ctx.fns.openTag(el.dataset.openTag)));
+  };
+  input.oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(paint, 120); };
+  $$('#search-tabs .search-tab').forEach(b => b.onclick = () => {
+    S.searchTab = b.dataset.stab;
+    $$('#search-tabs .search-tab').forEach(x => x.classList.toggle('active', x === b));
+    paint();
+  });
+  paint();
+  setTimeout(() => input.focus(), 120);
+}
+
+/* ---------------------------------------------------------------------- tag */
+export function renderTag(tag) {
+  const store = st();
+  const vids = store.videosByTag(tag);
+  $('#tag-title').textContent = '#' + tag;
+  const body = $('#tag-body');
+  body.innerHTML = `
+    <div class="tag-head"><h2>#${esc(tag)}</h2><p>${vids.length} فيديو · ${fmtCount(vids.reduce((n, v) => n + (v.views || 0), 0))} مشاهدة</p></div>
+    ${vids.length ? `<div class="grid">${vids.map(v => `
+      <button class="grid-item" data-open-video="${v.id}"><img src="${esc(v.poster || '')}" alt=""><span class="gi-views">${ICON.views}${fmtCount(v.views || 0)}</span></button>`).join('')}</div>`
+      : '<div class="grid-empty">مفيش فيديوهات بالهاشتاج ده</div>'}`;
+  body.querySelectorAll('[data-open-video]').forEach(el => el.addEventListener('click', () => {
+    ctx.fns.openFeedWith(vids, vids.findIndex(v => v.id === el.dataset.openVideo), 'tag');
+  }));
+}
+
+/* -------------------------------------------------------------- notifications */
+export function renderNotify() {
+  const store = st();
+  const list = store.notifs.list();
+  const body = $('#notify-body');
+  if (!list.length) {
+    body.innerHTML = `<div class="hint">مفيش إشعارات لسه.<br><br>لما حد يعمل لايك أو تعليق على فيديو ليك، أو يتابعك، هتلاقي الإشعار هنا.<br><span style="font-size:12px;opacity:.7">في وضع الجهاز المحلي الإشعارات بتيجي من الحسابات التانية على نفس الجهاز.</span></div>`;
+    return;
+  }
+  body.innerHTML = list.map(n => {
+    const actor = store.users.get(n.actorId) || { username: '؟', color: '#333' };
+    const v = n.videoId ? store.videos.get(n.videoId) : null;
+    const text = n.type === 'like' ? 'عمل لايك على الفيديو بتاعك'
+      : n.type === 'comment' ? 'علّق على الفيديو بتاعك'
+        : n.type === 'reply' ? 'رد على تعليقك'
+          : 'بدأ يتابعك';
+    return `<div class="nrow ${n.read ? '' : 'unread'}" ${n.videoId ? `data-open-video="${n.videoId}"` : `data-open-user="${n.actorId}"`}>
+      ${avatarHTML(actor)}
+      <div class="nmain"><b>@${esc(actor.username)}</b> ${text}<div class="ntime">${timeAgo(n.createdAt)}</div></div>
+      ${v ? `<img class="nthumb" src="${esc(v.poster || '')}" alt="">` : ''}
+    </div>`;
+  }).join('');
+  body.querySelectorAll('[data-open-video]').forEach(el => el.addEventListener('click', () => {
+    const v = store.videos.get(el.dataset.openVideo);
+    if (v) ctx.fns.openFeedWith([v], 0, 'notify');
+  }));
+  body.querySelectorAll('[data-open-user]').forEach(el => el.addEventListener('click', () => ctx.fns.openProfile(el.dataset.openUser)));
+  store.notifs.markRead().then(() => ctx.fns.updateNotifBadge());
+}
+
+/* -------------------------------------------------------------------- saved */
+export function renderSaved() {
+  const store = st();
+  const vids = store.saves.list().map(id => store.videos.get(id)).filter(Boolean);
+  const body = $('#saved-body');
+  body.innerHTML = vids.length
+    ? `<div class="grid">${vids.map(v => `
+        <button class="grid-item" data-open-video="${v.id}"><img src="${esc(v.poster || '')}" alt=""><span class="gi-views">${ICON.views}${fmtCount(v.views || 0)}</span></button>`).join('')}</div>`
+    : `<div class="hint">مفيش فيديوهات محفوظة.<br>دوس على أيقونة الحفظ في أي فيديو وهتلاقيه هنا.</div>`;
+  body.querySelectorAll('[data-open-video]').forEach(el => el.addEventListener('click', () => {
+    ctx.fns.openFeedWith(vids, vids.findIndex(v => v.id === el.dataset.openVideo), 'saved');
+  }));
+}
+
+/* ----------------------------------------------------------------------- me */
+export function renderMe() {
+  const store = st();
+  const user = me();
+  const body = $('#me-body');
+  const mode = store.mode === 'shared'
+    ? `مشترك — السيرفر: ${esc(window.FLIZZO.apiBase)}`
+    : 'محلي — البيانات على الجهاز ده بس';
+  body.innerHTML = `
+    <div class="me-card">
+      ${avatarHTML(user)}
+      <div style="flex:1"><div class="mname">${esc(user.displayName)}</div><div class="musub">@${esc(user.username)}</div></div>
+      <button class="btn dark" id="me-edit">تعديل</button>
+    </div>
+    <div class="me-list">
+      <button class="me-item" id="me-accounts"><div class="mi-t">تبديل الحساب<div class="mi-s">${store.mode === 'shared' ? 'تسجيل دخول / إنشاء حساب' : 'حسابات محفوظة على الجهاز'}</div></div><span class="chev">${ICON.chevron}</span></button>
+      <button class="me-item" id="me-mode"><div class="mi-t">وضع البيانات<div class="mi-s">${mode}</div></div><span class="chev">${ICON.chevron}</span></button>
+      <button class="me-item" id="me-licences"><div class="mi-t">تراخيص الفيديوهات<div class="mi-s">الفيديوهات التجريبية كلها مفتوحة المصدر</div></div><span class="chev">${ICON.chevron}</span></button>
+      <button class="me-item" id="me-about"><div class="mi-t">عن Flizzo<div class="mi-s">الإصدار ${esc(window.FLIZZO.version)}</div></div><span class="chev">${ICON.chevron}</span></button>
+    </div>
+    <div class="me-foot">Flizzo · تطبيق فيديوهات قصيرة<br>البيانات في الوضع المحلي محفوظة على الجهاز ومش بتتمسح لما تقفل التطبيق.</div>`;
+
+  $('#me-edit').addEventListener('click', () => renderAuth('edit'));
+  $('#me-accounts').addEventListener('click', () => renderAuth('accounts'));
+  $('#me-mode').addEventListener('click', () => {
+    toast(store.mode === 'shared'
+      ? 'متصل بسيرفر مشترك: نفس الحساب والفيديوهات على كل الأجهزة'
+      : 'وضع محلي: البيانات على الجهاز ده. لتشغيل الوضع المشترك، لازم سيرفر Flizzo وضبط apiBase.', 5000);
+  });
+  $('#me-licences').addEventListener('click', () => {
+    $('#auth-title').textContent = 'تراخيص الفيديوهات';
+    $('#auth-body').innerHTML = `<div style="padding:14px 16px 26px">
+      <p style="color:#9a9aa8;font-size:12.5px;margin:0 0 14px">كل الفيديوهات التجريبية أفلام مفتوحة المصدر من Blender Foundation، ومستخدمة هنا بالترخيص اللي جنب كل فيلم. المصدر: Wikimedia Commons.</p>
+      ${LICENCES.map(l => `<div class="why-row" style="flex-direction:column;align-items:flex-start;gap:4px">
+        <b>${esc(l.title)}</b>
+        <span class="wv">${esc(l.author)} · ${esc(l.licence)}</span>
+        <a href="${esc(l.url)}" target="_blank" rel="noopener" style="font-size:12px">المصدر والترخيص</a>
+      </div>`).join('')}
+    </div>`;
+    openSheet('sheet-auth');
+  });
+  $('#me-about').addEventListener('click', () => {
+    $('#auth-title').textContent = 'عن Flizzo';
+    $('#auth-body').innerHTML = `<div style="padding:16px;color:#dcdce4;font-size:13.5px;line-height:1.8">
+      <p>Flizzo تطبيق فيديوهات قصيرة: تغذية رأسية، لايكات، تعليقات، متابعة، رفع فيديو، بحث وهاشتاجات.</p>
+      <p>ترتيب "لك" معادلة واضحة بتستخدم اللي بتعمله فعلاً في التطبيق (وقت المشاهدة، الإكمال، لايك، تعليق، حفظ، متابعة، الهاشتاجات، الحداثة). مفيش ذكاء اصطناعي مزعوم — تقدر تشوف التفاصيل من زرار "ليه؟" على أي فيديو.</p>
+      <p>وضع البيانات الحالي: <b>${st().mode === 'shared' ? 'مشترك (سيرفر)' : 'محلي (على الجهاز)'}</b>.</p>
+      <p style="color:#9a9aa8;font-size:12px">الإصدار ${esc(window.FLIZZO.version)}</p>
+    </div>`;
+    openSheet('sheet-auth');
+  });
+}
+
+/* ------------------------------------------------------------------- upload */
+let uploadState = { file: null, url: null, duration: 0, posters: [], cover: 0 };
+
+export function renderUpload() {
+  const body = $('#upload-body');
+  uploadState = { file: null, url: null, duration: 0, posters: [], cover: 0 };
+  body.innerHTML = `
+    <div class="upload-pick">
+      <div class="up-ic">${ICON.upload}</div>
+      <h3 style="margin:0">اختار فيديو من الموبايل</h3>
+      <p>MP4 أو WebM أو MOV — هيترفع ويتنشر على حسابك @${esc(me().username)}</p>
+      <button class="btn" id="pick-video">اختار فيديو</button>
+      <input type="file" id="video-file" accept="video/*" class="hidden">
+    </div>`;
+  $('#pick-video').addEventListener('click', () => $('#video-file').click());
+  $('#video-file').addEventListener('change', (e) => {
+    const f = e.target.files[0];
+    if (f) startPreview(f);
+  });
+}
+
+function startPreview(file) {
+  const body = $('#upload-body');
+  if (uploadState.url) URL.revokeObjectURL(uploadState.url);
+  const url = URL.createObjectURL(file);
+  uploadState = { file, url, duration: 0, posters: [], cover: 0 };
+  body.innerHTML = `
+    <div class="up-form">
+      <div class="up-preview"><video src="${url}" id="up-video" playsinline muted></video></div>
+      <div class="up-field">
+        <label>غلاف الفيديو</label>
+        <div class="cover-strip" id="cover-strip"><span style="color:#9a9aa8;font-size:12px">بيجهّز الغلاف...</span></div>
+      </div>
+      <div class="up-field">
+        <label>الكابشن (اكتب #هاشتاجات)</label>
+        <textarea id="up-caption" placeholder="اكتب حاجة عن الفيديو... #هاشتاج"></textarea>
+      </div>
+      <div class="up-status" id="up-status"></div>
+      <div class="progress-line hidden" id="up-progress"><i></i></div>
+      <button class="btn" id="up-publish" disabled>نشر الفيديو</button>
+      <button class="btn ghost" id="up-cancel">اختار فيديو تاني</button>
+    </div>`;
+
+  const video = $('#up-video');
+  video.addEventListener('loadedmetadata', () => {
+    uploadState.duration = video.duration || 0;
+    grabPosters(video, uploadState.duration);
+  });
+  $('#up-cancel').addEventListener('click', renderUpload);
+  $('#up-caption').addEventListener('input', (e) => {
+    $('#up-publish').disabled = !e.target.value.trim() && !uploadState.posters.length;
+  });
+  $('#up-publish').addEventListener('click', publish);
+}
+
+function grabPosters(video, duration) {
+  const strip = $('#cover-strip');
+  const canvas = document.createElement('canvas');
+  canvas.width = 360; canvas.height = 640;
+  const ctx2 = canvas.getContext('2d');
+  const times = [0, 0.25, 0.5, 0.75, 0.95].map(p => Math.max(0, Math.min(duration - 0.1, duration * p)));
+  const posters = [];
+  let i = 0;
+  const seekNext = () => {
+    if (i >= times.length) {
+      uploadState.posters = posters;
+      strip.innerHTML = posters.map((p, idx) => `<button class="cover-thumb ${idx === 0 ? 'sel' : ''}" data-cover="${idx}"><img src="${p}" alt=""></button>`).join('');
+      strip.querySelectorAll('[data-cover]').forEach(b => b.addEventListener('click', () => {
+        uploadState.cover = Number(b.dataset.cover);
+        strip.querySelectorAll('.cover-thumb').forEach(x => x.classList.toggle('sel', x === b));
+      }));
+      $('#up-publish').disabled = false;
+      return;
+    }
+    video.currentTime = times[i];
+    video.onseeked = () => {
+      const vw = video.videoWidth, vh = video.videoHeight;
+      const scale = Math.max(canvas.width / vw, canvas.height / vh);
+      const dw = vw * scale, dh = vh * scale;
+      ctx2.fillStyle = '#000';
+      ctx2.fillRect(0, 0, canvas.width, canvas.height);
+      ctx2.drawImage(video, (canvas.width - dw) / 2, (canvas.height - dh) / 2, dw, dh);
+      posters.push(canvas.toDataURL('image/jpeg', 0.72));
+      i++; seekNext();
+    };
+  };
+  seekNext();
+}
+
+async function publish() {
+  const caption = $('#up-caption').value.trim();
+  const btn = $('#up-publish');
+  const status = $('#up-status');
+  const prog = $('#up-progress');
+  if (!uploadState.file) return;
+  btn.disabled = true;
+  status.textContent = 'بيرفع...';
+  status.classList.remove('err');
+  prog.classList.remove('hidden');
+  prog.firstChild.style.width = '35%';
+  try {
+    const tags = (caption.match(/#([\p{L}\p{N}_]+)/gu) || []).map(t => t.slice(1).toLowerCase());
+    await st().videos.create({
+      userId: me().id,
+      blob: uploadState.file,
+      caption,
+      tags,
+      duration: uploadState.duration,
+      poster: uploadState.posters[uploadState.cover] || uploadState.posters[0] || '',
+      coverTime: uploadState.duration * [0, .25, .5, .75, .95][uploadState.cover],
+      licence: null
+    });
+    prog.firstChild.style.width = '100%';
+    status.textContent = 'اتنشر ✔';
+    toast('الفيديو اتنشر');
+    closeSheet('sheet-upload');
+    S.tab = 'foryou'; S.feedOrigin = 'feed';
+    $$('.feed-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === 'foryou'));
+    ctx.fns.renderFeed();
+    ctx.fns.show('feed');
+  } catch (e) {
+    status.textContent = 'فشل النشر: ' + e.message;
+    status.classList.add('err');
+    btn.disabled = false;
+  }
+}
+
+/* --------------------------------------------------------------------- auth */
+export function renderAuth(mode = 'accounts') {
+  const store = st();
+  const body = $('#auth-body');
+  const title = $('#auth-title');
+
+  const accountList = () => {
+    const users = store.users.list();
+    return `<div class="me-list" style="margin:12px 0 0">
+      ${users.map(u => `<button class="acc-row ${u.id === me().id ? 'cur' : ''}" data-acc="${u.id}">
+        ${avatarHTML(u)}
+        <div class="ar-main"><div class="ar-n">${esc(u.displayName)}</div><div class="ar-s">@${esc(u.username)}</div></div>
+        ${u.id === me().id ? '<span style="color:#ff2d55;font-size:12px">الحالي</span>' : '<span class="chev">' + ICON.chevron + '</span>'}
+      </button>`).join('')}
+    </div>`;
+  };
+
+  if (store.mode === 'shared') {
+    title.textContent = 'الحساب';
+    body.innerHTML = `
+      <div class="auth-form">
+        <h3>دخول بحسابك</h3>
+        <input id="a-user" placeholder="اسم المستخدم" autocomplete="username">
+        <input id="a-pass" type="password" placeholder="كلمة السر" autocomplete="current-password">
+        <div class="auth-err" id="a-err"></div>
+        <button class="btn" id="a-login">دخول</button>
+        <h3 style="margin-top:10px">أو اعمل حساب جديد</h3>
+        <input id="a-user2" placeholder="اسم مستخدم جديد">
+        <input id="a-name2" placeholder="الاسم الظاهر">
+        <input id="a-pass2" type="password" placeholder="كلمة السر (6 حروف على الأقل)">
+        <button class="btn dark" id="a-signup">إنشاء حساب</button>
+        <button class="btn ghost" id="a-logout">تسجيل خروج</button>
+      </div>`;
+    $('#a-login').addEventListener('click', async () => {
+      try {
+        await store.login({ username: $('#a-user').value.trim(), password: $('#a-pass').value });
+        ctx.me = store.me; toast('أهلاً بيك'); closeSheet('sheet-auth'); refreshAll();
+      } catch (e) { $('#a-err').textContent = e.message; }
+    });
+    $('#a-signup').addEventListener('click', async () => {
+      try {
+        await store.signup({ username: $('#a-user2').value.trim(), displayName: $('#a-name2').value.trim() || $('#a-user2').value.trim(), password: $('#a-pass2').value });
+        ctx.me = store.me; toast('الحساب اتعمل'); closeSheet('sheet-auth'); refreshAll();
+      } catch (e) { $('#a-err').textContent = e.message; }
+    });
+    $('#a-logout').addEventListener('click', async () => {
+      await store.logout(); ctx.me = store.me; closeSheet('sheet-auth'); toast('خرجت'); refreshAll();
+    });
+    openSheet('sheet-auth');
+    return;
+  }
+
+  /* local mode */
+  if (mode === 'edit') {
+    const u = me();
+    title.textContent = 'تعديل الملف';
+    body.innerHTML = `<div class="auth-form">
+      <label style="font-size:12.5px;color:#9a9aa8">الاسم الظاهر</label>
+      <input id="e-name" value="${esc(u.displayName || '')}">
+      <label style="font-size:12.5px;color:#9a9aa8">اسم المستخدم</label>
+      <input id="e-user" value="${esc(u.username || '')}">
+      <label style="font-size:12.5px;color:#9a9aa8">نبذة</label>
+      <textarea id="e-bio" style="min-height:70px">${esc(u.bio || '')}</textarea>
+      <label style="font-size:12.5px;color:#9a9aa8">إيموجي الأفاتار</label>
+      <input id="e-emoji" value="${esc(u.emoji || '🙂')}" maxlength="2" style="width:70px;text-align:center">
+      <div class="auth-err" id="e-err"></div>
+      <button class="btn" id="e-save">حفظ</button>
+    </div>`;
+    $('#e-save').addEventListener('click', async () => {
+      const newName = $('#e-user').value.trim().replace(/^@/, '');
+      const clash = store.users.list().find(x => x.id !== u.id && x.username.toLowerCase() === newName.toLowerCase());
+      if (!newName || clash) { $('#e-err').textContent = clash ? 'الاسم ده مستخدم' : 'اكتب اسم مستخدم'; return; }
+      await store.users.update(u.id, {
+        displayName: $('#e-name').value.trim() || newName,
+        username: newName,
+        bio: $('#e-bio').value.trim(),
+        emoji: $('#e-emoji').value.trim() || '🙂'
+      });
+      ctx.me = store.users.get(u.id);
+      closeSheet('sheet-auth');
+      toast('اتحفظ');
+      refreshAll();
+    });
+    openSheet('sheet-auth');
+    return;
+  }
+
+  title.textContent = 'الحسابات';
+  body.innerHTML = `
+    <div style="padding:12px 16px 0;color:#9a9aa8;font-size:12.5px">الحسابات دي محفوظة على الجهاز ده. بتقدر تبدّل بينهم وتشوف الإشعارات واللايكات من كل حساب.</div>
+    ${accountList()}
+    <div class="auth-form">
+      <h3>حساب جديد</h3>
+      <input id="n-user" placeholder="اسم المستخدم (بالإنجليزي أحسن)">
+      <input id="n-name" placeholder="الاسم الظاهر">
+      <input id="n-bio" placeholder="نبذة قصيرة (اختياري)">
+      <div class="auth-err" id="n-err"></div>
+      <button class="btn" id="n-create">إنشاء الحساب</button>
+    </div>`;
+  body.querySelectorAll('[data-acc]').forEach(el => el.addEventListener('click', async () => {
+    const u = store.users.get(el.dataset.acc);
+    await store.setMe(u);
+    ctx.me = u;
+    closeSheet('sheet-auth');
+    toast('دخلت كـ @' + u.username);
+    refreshAll();
+  }));
+  $('#n-create').addEventListener('click', async () => {
+    try {
+      const u = await store.users.create({
+        username: $('#n-user').value.trim(),
+        displayName: $('#n-name').value.trim() || $('#n-user').value.trim(),
+        bio: $('#n-bio').value.trim()
+      });
+      await store.setMe(u);
+      ctx.me = u;
+      closeSheet('sheet-auth');
+      toast('أهلاً @' + u.username);
+      refreshAll();
+    } catch (e) { $('#n-err').textContent = e.message; }
+  });
+  openSheet('sheet-auth');
+}
+
+function refreshAll() {
+  ctx.fns.updateNotifBadge();
+  ctx.fns.renderFeed();
+  if (S.viewingUserId) renderProfile(S.viewingUserId);
+}
+
+export function init() { /* reserved */ }
