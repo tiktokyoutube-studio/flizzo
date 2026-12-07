@@ -1,10 +1,10 @@
 // app.js — shell: boot, navigation, feed, comments/share/why sheets
 import { $, $$, h, esc, toast, timeAgo, fmtCount, avatarHTML, linkify, ICON, openSheet, closeSheet, closeAllSheets, spinner } from './ui.js';
-import { makeStore, LICENCES } from './store.js?v=1.3.0';
+import { makeStore, LICENCES } from './store.js?v=1.3.1';
 import { rank, followingFeed } from './recs.js';
 import { ctx } from './ctx.js';
 import { openSoundSheet } from './sounds.js';
-import * as screens from './screens.js?v=1.3.0';
+import * as screens from './screens.js?v=1.3.1';
 
 const S = ctx.state;
 const screensEl = ['feed', 'profile', 'search', 'tag', 'notify', 'saved', 'me'];
@@ -437,6 +437,8 @@ function openSearch() { screens.renderSearch(); show('search'); }
 function openNotify() { screens.renderNotify(); show('notify'); }
 function openSaved() { screens.renderSaved(); show('saved'); }
 function openMe() { screens.renderMe(); show('me'); }
+// زرار «المزيد» في هيدر البروفايل — كان مش مربوط بحاجة
+$('#btn-profile-menu')?.addEventListener('click', openMe);
 function openUpload() { screens.renderUpload(); openSheet('sheet-upload'); }
 function openAuth() { screens.renderAuth(); openSheet('sheet-auth'); }
 
