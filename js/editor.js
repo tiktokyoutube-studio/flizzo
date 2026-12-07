@@ -393,14 +393,26 @@ export class Editor {
     const totalOut = (st.end - st.start) / st.speed;
     const t0 = performance.now();
 
+    const seekTo = (t) => new Promise((res) => {
+      let done = false;
+      const fin = () => { if (done) return; done = true; vEl.removeEventListener('seeked', fin); res(); };
+      vEl.addEventListener('seeked', fin);
+      setTimeout(fin, 800);
+      try { vEl.currentTime = t; } catch (e) { fin(); }
+    });
+
+    let audioLost = false;
     for (let i = 0; i < segs.length; i++) {
       const [a, b] = segs[i];
-      vEl.currentTime = a;
       vEl.playbackRate = st.speed;
-      await new Promise(r => { vEl.onseeked = r; });
-      await vEl.play().catch(() => { });
+      await seekTo(a);
+      const played = await vEl.play().then(() => true).catch(() => false);
+      if (!played) { vEl.muted = true; audioLost = true; await vEl.play().catch(() => { }); }
+      let lastT = vEl.currentTime, lastMove = performance.now();
       await new Promise((resolve) => {
         const tick = () => {
+          if (vEl.currentTime !== lastT) { lastT = vEl.currentTime; lastMove = performance.now(); }
+          if (performance.now() - lastMove > 4000) { vEl.pause(); resolve(); return; }
           if (!vEl.paused && vEl.currentTime < b - 0.02) {
             drawFrame(c2, vEl, st);
             if (st.transition === 'fade' && i < segs.length - 1) {
@@ -428,9 +440,9 @@ export class Editor {
     try { ac.close(); } catch (e) { }
     const blob = new Blob(chunks, { type: 'video/webm' });
     prog.firstChild.style.width = '100%';
-    status.textContent = `تم: ${(blob.size / 1048576).toFixed(1)} ميجا في ${((performance.now() - t0) / 1000).toFixed(0)} ثانية`;
+    status.textContent = `تم: ${(blob.size / 1048576).toFixed(1)} ميجا في ${((performance.now() - t0) / 1000).toFixed(0)} ثانية${audioLost ? ' (الصوت ما اشتغلش في المتصفح ده)' : ''}`;
     this.rendering = false;
     btn.disabled = false;
-    if (this.onDone) this.onDone({ blob, posters: this.posters || [], cover: this.cover || 0, state: st, duration: (st.end - st.start) / st.speed });
+    if (this.onDone) this.onDone({ blob, posters: this.posters || [], cover: this.cover || 0, state: st, audioLost, duration: (st.end - st.start) / st.speed });
   }
 }
