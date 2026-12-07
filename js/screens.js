@@ -525,7 +525,7 @@ export function renderAuth(mode = 'accounts') {
         } else {
           const email = $('#a-email').value.trim();
           const r = await store.linkEmail(email, pass);
-          toast(r.confirmation_sent_at || r.email ? 'بعتنالك إيميل تأكيد — افتحه واضغط اللينك' : 'تم الربط');
+          toast(r.email_change_sent_at || r.confirmation_sent_at || r.new_email ? 'بعتنالك إيميل تأكيد على ' + (r.new_email || email) + ' — افتحه واضغط اللينك' : 'تم الربط');
         }
       } catch (e) { err(e); }
     });
