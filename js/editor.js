@@ -405,32 +405,43 @@ export class Editor {
     });
 
     let audioLost = false;
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     for (let i = 0; i < segs.length; i++) {
       const [a, b] = segs[i];
       vEl.playbackRate = st.speed;
       await seekTo(a);
       const played = await vEl.play().then(() => true).catch(() => false);
       if (!played) { vEl.muted = true; audioLost = true; await vEl.play().catch(() => { }); }
-      let lastT = vEl.currentTime, lastMove = performance.now();
-      await new Promise((resolve) => {
-        const tick = () => {
-          if (vEl.currentTime !== lastT) { lastT = vEl.currentTime; lastMove = performance.now(); }
-          if (performance.now() - lastMove > 4000) { vEl.pause(); resolve(); return; }
-          if (!vEl.paused && vEl.currentTime < b - 0.02) {
-            drawFrame(c2, vEl, st);
-            if (st.transition === 'fade' && i < segs.length - 1) {
-              const left = (b - vEl.currentTime) / st.speed;
-              if (left < 0.35) { c2.fillStyle = `rgba(0,0,0,${1 - left / 0.35})`; c2.fillRect(0, 0, W, H); }
-            }
-            const done = (vEl.currentTime - st.start) / st.speed;
-            prog.firstChild.style.width = Math.min(100, (done / totalOut) * 100) + '%';
-            requestAnimationFrame(tick);
-          } else { vEl.pause(); resolve(); }
-        };
-        tick();
-      });
+      await sleep(300);
+      const moving = vEl.currentTime > a + 0.01;
+      if (!moving) {
+        // المتصفح رفض التشغيل التلقائي: نرسم فريم فريم بالسيك (الفيديو يطلع، الصوت بيضيع)
+        vEl.pause();
+        audioLost = true;
+        for (let t = a; t < b; t += 1 / 30) {
+          await seekTo(t);
+          drawFrame(c2, vEl, st);
+          const done = (t - st.start) / st.speed;
+          prog.firstChild.style.width = Math.min(100, (done / totalOut) * 100) + '%';
+        }
+      } else {
+        await new Promise((resolve) => {
+          const tick = () => {
+            if (!vEl.paused && vEl.currentTime < b - 0.02) {
+              drawFrame(c2, vEl, st);
+              if (st.transition === 'fade' && i < segs.length - 1) {
+                const left = (b - vEl.currentTime) / st.speed;
+                if (left < 0.35) { c2.fillStyle = `rgba(0,0,0,${1 - left / 0.35})`; c2.fillRect(0, 0, W, H); }
+              }
+              const done = (vEl.currentTime - st.start) / st.speed;
+              prog.firstChild.style.width = Math.min(100, (done / totalOut) * 100) + '%';
+              setTimeout(tick, 33);
+            } else { vEl.pause(); resolve(); }
+          };
+          tick();
+        });
+      }
       if (st.transition === 'fade' && i < segs.length - 1) {
-        // fade back in from black on the next segment
         c2.fillStyle = 'rgba(0,0,0,0.85)'; c2.fillRect(0, 0, W, H);
       }
     }

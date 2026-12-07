@@ -4,7 +4,7 @@ import { makeStore, LICENCES } from './store.js';
 import { rank, followingFeed } from './recs.js';
 import { ctx } from './ctx.js';
 import { openSoundSheet } from './sounds.js';
-import * as screens from './screens.js?v=1.1.6';
+import * as screens from './screens.js?v=1.1.7';
 
 const S = ctx.state;
 const screensEl = ['feed', 'profile', 'search', 'tag', 'notify', 'saved', 'me'];
