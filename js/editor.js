@@ -351,7 +351,7 @@ export class Editor {
 
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     const ac = new AudioCtx();
-    await ac.resume().catch(() => { });
+    ac.resume().catch(() => { });
 
     const canvas = document.createElement('canvas');
     canvas.width = W; canvas.height = H;
@@ -361,7 +361,10 @@ export class Editor {
     // audio graph: video audio (gain) + optional chosen sound (gain)
     const vEl = document.createElement('video');
     vEl.src = this.videoUrl; vEl.playsInline = true; vEl.muted = false; vEl.crossOrigin = 'anonymous';
-    await new Promise((res) => { vEl.onloadedmetadata = res; vEl.load(); });
+    await Promise.race([
+      new Promise((res) => { vEl.onloadedmetadata = res; vEl.load(); }),
+      new Promise(res => setTimeout(res, 4000))
+    ]);
     const vSrc = ac.createMediaElementSource(vEl);
     const vGain = ac.createGain(); vGain.gain.value = st.volume;
     const dest = ac.createMediaStreamDestination();

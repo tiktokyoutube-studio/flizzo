@@ -257,8 +257,8 @@ a{color:var(--accent-2);text-decoration:none}
 
 /* ---------------- محرر الفيديو ---------------- */
 .ed-wrap{display:flex;flex-direction:column;gap:12px}
-.ed-stage{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:9/16;max-height:52vh;display:flex;align-items:center;justify-content:center}
-#ed-canvas{width:100%;height:100%;object-fit:contain;display:block}
+.ed-stage{position:relative;background:#000;border-radius:14px;overflow:hidden;height:min(44vh,460px);display:flex;align-items:center;justify-content:center}
+#ed-canvas{height:100%;width:auto;max-width:100%;display:block}
 .ed-play{position:absolute;inset:0;margin:auto;width:54px;height:54px;border-radius:50%;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.25);display:flex;align-items:center;justify-content:center;cursor:pointer}
 .ed-play svg{width:26px;height:26px;fill:#fff}
 .ed-body{display:flex;flex-direction:column;gap:12px;padding-bottom:20px}
