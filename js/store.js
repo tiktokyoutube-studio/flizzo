@@ -501,7 +501,7 @@ export async function makeStore() {
   const cfg = window.FLIZZO || {};
   let store;
   if (cfg.supabaseUrl && cfg.supabaseKey) {
-    const mod = await import('./store-supabase.js?v=1.6.1');
+    const mod = await import('./store-supabase.js?v=1.6.2');
     store = new mod.SupabaseStore(cfg);
   } else if (cfg.apiBase) store = new RemoteStore(cfg.apiBase);
   else store = new LocalStore();
