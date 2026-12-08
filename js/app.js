@@ -1,10 +1,11 @@
 // app.js — shell: boot, navigation, feed, comments/share/why sheets
 import { $, $$, h, esc, toast, timeAgo, fmtCount, avatarHTML, linkify, ICON, openSheet, closeSheet, closeAllSheets, spinner } from './ui.js';
-import { makeStore, LICENCES } from './store.js?v=1.4.0';
+import { makeStore, LICENCES } from './store.js?v=1.5.0';
 import { rank, followingFeed } from './recs.js';
 import { ctx } from './ctx.js';
 import { openSoundSheet } from './sounds.js';
-import * as screens from './screens.js?v=1.4.0';
+import { openReport } from './reports.js';
+import * as screens from './screens.js?v=1.5.0';
 
 const S = ctx.state;
 const screensEl = ['feed', 'profile', 'search', 'tag', 'notify', 'saved', 'me'];
@@ -109,6 +110,13 @@ function cardFor(v) {
   const shBtn = h('button', { class: 'rail-btn', html: `${ICON.share}<span>${fmtCount((v.shares || 0))}</span>` });
   shBtn.addEventListener('click', (e) => { e.stopPropagation(); openShare(v.id); });
   rail.append(shBtn);
+
+  const repBtn = h('button', { class: 'rail-btn', 'aria-label': 'بلاغ', html: `<svg viewBox="0 0 24 24"><path d="M6 3h2v18H6Zm3 1h10l-2 4 2 4H9Z"/></svg>` });
+  repBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openReport('video', v.id, v.caption ? v.caption.slice(0, 60) : '@' + (author.username || ''));
+  });
+  rail.append(repBtn);
 
   if (S.tab === 'foryou' && S.feedOrigin === 'feed') {
     const whyBtn = h('button', { class: 'rail-btn', html: `<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-2h2Zm1.8-6.2-.9.9c-.6.6-.9 1.1-.9 2.3h-2c0-1.6.5-2.4 1.4-3.3l1-1c.3-.3.4-.7.4-1.1a2 2 0 1 0-4 0H8a4 4 0 1 1 8 0c0 .8-.3 1.5-.8 2.2Z"/></svg><span>ليه؟</span>` });
@@ -320,12 +328,15 @@ function renderComments() {
         <div class="cactions">
           ${store.commentLikes === false ? '' : `<button data-act="like" class="${liked ? 'cliked' : ''}">${liked ? '❤️' : '🤍'} ${store.comments.likesCount(c.id) || ''}</button>`}
           ${isReply ? '' : '<button data-act="reply">رد</button>'}
+          ${c.userId === me.id ? '' : '<button data-act="report" aria-label="بلاغ">⚑</button>'}
         </div>
       </div>`;
     const lk = el.querySelector('[data-act="like"]');
     if (lk) lk.addEventListener('click', async () => {
       await store.comments.toggleLike(c.id); renderComments();
     });
+    const rp = el.querySelector('[data-act="report"]');
+    if (rp) rp.addEventListener('click', () => openReport('comment', c.id, (c.text || '').slice(0, 60)));
     const rb = el.querySelector('[data-act="reply"]');
     if (rb) rb.addEventListener('click', () => {
       replyTo = { id: c.id, name: u.username };
@@ -439,6 +450,12 @@ function openSaved() { screens.renderSaved(); show('saved'); }
 function openMe() { screens.renderMe(); show('me'); }
 // زرار «المزيد» في هيدر البروفايل — كان مش مربوط بحاجة
 $('#btn-profile-menu')?.addEventListener('click', openMe);
+
+/* أي زرار فيه data-close-sheet يقفل الشيت بتاعه */
+document.addEventListener('click', (e) => {
+  const c = e.target.closest('[data-close-sheet]');
+  if (c) closeSheet(c.dataset.closeSheet);
+});
 function openUpload() { screens.renderUpload(); openSheet('sheet-upload'); }
 function openAuth() { screens.renderAuth(); openSheet('sheet-auth'); }
 

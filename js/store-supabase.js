@@ -471,6 +471,23 @@ export class SupabaseStore extends RemoteStore {
     })
   };
 
+  reports = {
+    send: (type, id, reason = '') => this.api('/rest/v1/reports', {
+      method: 'POST', prefer: 'return=minimal',
+      body: { reporter_id: this.uid, target_type: type, target_id: id, reason }
+    }),
+    isAdmin: async () => {
+      const cfg = window.FLIZZO || {};
+      const want = String(cfg.adminEmail || '').toLowerCase();
+      const mine = String(this.email || '').toLowerCase();
+      return !!want && !!mine && mine === want;
+    },
+    list: async () => (await this.api('/rest/v1/admin_reports?select=id,created_at,target_type,target_id,reason,handled,reporter&order=created_at.desc&limit=100')) || [],
+    setHandled: (id, handled = true) => this.api(`/rest/v1/reports?id=eq.${id}`, {
+      method: 'PATCH', prefer: 'return=minimal', body: { handled }
+    })
+  };
+
   async persistEvent(e) {
     this.data.events = this.data.events || [];
     if (!this.data.events.some(x => x.id === e.id)) this.data.events.push(e);

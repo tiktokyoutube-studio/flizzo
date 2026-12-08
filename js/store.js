@@ -187,6 +187,26 @@ export class LocalStore {
     }
   };
 
+  reports = {
+    send: async (type, id, reason = '') => {
+      const row = { id: uid('r'), reporterId: this.me?.id || null, targetType: type, targetId: id, reason, handled: false, createdAt: Date.now() };
+      this.data.reports = this.data.reports || [];
+      this.data.reports.push(row);
+      try { await db.put('reports', row); } catch (e) { }
+      return row;
+    },
+    isAdmin: async () => true,
+    list: async () => (this.data.reports || []).slice().sort((a, b) => b.createdAt - a.createdAt).map(r => ({
+      id: r.id, created_at: new Date(r.createdAt).toISOString(), target_type: r.targetType, target_id: r.targetId,
+      reason: r.reason, handled: !!r.handled, reporter: (this.users.get(r.reporterId) || {}).username || 'أنا'
+    })),
+    setHandled: async (id, handled = true) => {
+      const r = (this.data.reports || []).find(x => x.id === id);
+      if (r) { r.handled = handled; try { await db.put('reports', r); } catch (e) { } }
+      return true;
+    }
+  };
+
   async persistEvent(e) {
     this.data.events = this.data.events || [];
     if (!this.data.events.some(x => x.id === e.id)) this.data.events.push(e);
@@ -481,7 +501,7 @@ export async function makeStore() {
   const cfg = window.FLIZZO || {};
   let store;
   if (cfg.supabaseUrl && cfg.supabaseKey) {
-    const mod = await import('./store-supabase.js?v=1.3.3');
+    const mod = await import('./store-supabase.js?v=1.5.0');
     store = new mod.SupabaseStore(cfg);
   } else if (cfg.apiBase) store = new RemoteStore(cfg.apiBase);
   else store = new LocalStore();

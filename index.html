@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="css/style.css?v=1.0.1">
+<link rel="stylesheet" href="css/style.css?v=1.0.2">
 </head>
 <body>
 <div id="app">
@@ -235,10 +235,30 @@
     <div class="sheet-body" id="msgs-body"></div>
   </div>
 
+  <div id="sheet-report" class="sheet hidden" role="dialog" aria-label="بلاغ">
+    <div class="sheet-head">
+      <div class="sheet-title" id="report-title">بلاغ</div>
+      <button class="icon-btn" data-close-sheet="sheet-report" aria-label="إغلاق">
+        <svg viewBox="0 0 24 24"><path d="m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4Z"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body" id="report-body"></div>
+  </div>
+
+  <div id="sheet-admin" class="sheet full hidden" role="dialog" aria-label="البلاغات">
+    <div class="sheet-head">
+      <div class="sheet-title">البلاغات<div class="sheet-sub" id="admin-sub"></div></div>
+      <button class="icon-btn" data-close-sheet="sheet-admin" aria-label="إغلاق">
+        <svg viewBox="0 0 24 24"><path d="m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12 19 17.6 17.6 19 12 13.4 6.4 19 5 17.6 10.6 12 5 6.4Z"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body" id="admin-body"></div>
+  </div>
+
   <div id="toast" class="toast hidden"></div>
   <div id="heart-burst" class="heart-burst hidden"></div>
 </div>
-<script src="js/config.js?v=1.4.0"></script>
-<script type="module" src="js/app.js?v=1.4.0"></script>
+<script src="js/config.js?v=1.5.0"></script>
+<script type="module" src="js/app.js?v=1.5.0"></script>
 </body>
 </html>

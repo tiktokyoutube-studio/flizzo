@@ -1,8 +1,9 @@
 // screens.js — profile, search, hashtag, notifications, saved, me, upload, auth
-import { Editor } from './editor.js?v=1.3.0';
+import { Editor } from './editor.js?v=1.5.0';
 import { soundsOf, videoStats } from './analytics.js';
 import { takePendingSound } from './sounds.js';
 import { openMessages, messageUser } from './messages.js';
+import { openAdminReports } from './reports.js';
 import { $, $$, h, esc, toast, timeAgo, fmtCount, avatarHTML, linkify, ICON, openSheet, closeSheet, spinner } from './ui.js';
 import { LICENCES } from './store.js';
 import { ctx } from './ctx.js';
@@ -224,6 +225,7 @@ export function renderMe() {
       <button class="me-item" id="me-accounts"><div class="mi-t">تبديل الحساب<div class="mi-s">${store.mode === 'shared' ? 'تسجيل دخول / إنشاء حساب' : 'حسابات محفوظة على الجهاز'}</div></div><span class="chev">${ICON.chevron}</span></button>
       <button class="me-item" id="me-mode"><div class="mi-t">وضع البيانات<div class="mi-s">${mode}</div></div><span class="chev">${ICON.chevron}</span></button>
       <button class="me-item" id="me-msgs"><div class="mi-t">الرسائل<div class="mi-s">محادثاتك 1:1</div></div><span class="chev">${ICON.chevron}</span></button>
+      <div id="me-admin-wrap"></div>
       <button class="me-item" id="me-analytics"><div class="mi-t">التحليلات<div class="mi-s">مشاهدات، لايكات، تعليقات، مشاركات، متوسط المشاهدة</div></div><span class="chev">${ICON.chevron}</span></button>
       <button class="me-item" id="me-licences"><div class="mi-t">تراخيص الفيديوهات<div class="mi-s">الفيديوهات التجريبية كلها مفتوحة المصدر</div></div><span class="chev">${ICON.chevron}</span></button>
       <button class="me-item" id="me-about"><div class="mi-t">عن Flizzo<div class="mi-s">الإصدار ${esc(window.FLIZZO.version)}</div></div><span class="chev">${ICON.chevron}</span></button>
@@ -234,6 +236,18 @@ export function renderMe() {
   $('#me-accounts').addEventListener('click', () => renderAuth('accounts'));
   $('#me-analytics').addEventListener('click', () => { openSheet('sheet-analytics'); renderAnalytics(); });
   $('#me-msgs').addEventListener('click', () => openMessages());
+  (async () => {
+    try {
+      if (!(await st().reports.isAdmin())) return;
+      let rows = [];
+      try { rows = await st().reports.list(); } catch (e) { rows = []; }
+      const n = rows.filter(r => !r.handled).length;
+      const wrap = $('#me-admin-wrap');
+      if (!wrap) return;
+      wrap.innerHTML = `<button class="me-item" id="me-reports"><div class="mi-t">البلاغات${n ? ` <span class="adm-count">${n}</span>` : ''}<div class="mi-s">بلاغات المستخدمين — للإدارة بس</div></div><span class="chev">${ICON.chevron}</span></button>`;
+      $('#me-reports').addEventListener('click', () => openAdminReports());
+    } catch (e) { }
+  })();
   $('#me-mode').addEventListener('click', () => {
     toast(store.mode === 'shared'
       ? 'متصل بسيرفر مشترك: نفس الحساب والفيديوهات على كل الأجهزة'
