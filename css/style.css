@@ -374,3 +374,16 @@ a{color:var(--accent-2);text-decoration:none}
 .adm-foot .btn{margin-inline-start:auto;padding:6px 14px;font-size:12.5px}
 .adm-done{margin-inline-start:auto;font-size:11.5px;color:#34d399}
 .comment .cactions [data-act="report"]{opacity:.6}
+
+/* ---- دويت / ستيتش ---- */
+.cmp-actions{display:flex;gap:8px;margin:10px 14px 0}
+.cmp-actions .btn{flex:1}
+.cmp-wrap{padding:12px 14px 24px}
+.cmp-src,.cmp-canvas{width:100%;border-radius:14px;background:#000;display:block}
+.cmp-src{max-height:38vh;object-fit:contain}
+.cmp-canvas{max-height:56vh;object-fit:contain}
+.cmp-note{font-size:12.5px;color:var(--muted);line-height:1.7;margin:10px 0 12px}
+.cmp-err{font-size:12.5px;color:#ff6b81;margin:0 0 10px}
+.cmp-bar{height:5px;background:var(--surface-2);border-radius:99px;overflow:hidden;margin:10px 0}
+.cmp-bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s linear}
+.hidden{display:none}

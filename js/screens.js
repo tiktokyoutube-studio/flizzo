@@ -1,9 +1,10 @@
 // screens.js — profile, search, hashtag, notifications, saved, me, upload, auth
-import { Editor } from './editor.js?v=1.5.0';
+import { Editor } from './editor.js?v=1.5.1';
 import { soundsOf, videoStats } from './analytics.js';
 import { takePendingSound } from './sounds.js';
 import { openMessages, messageUser } from './messages.js';
 import { openAdminReports } from './reports.js';
+import { openCompose } from './compose.js';
 import { $, $$, h, esc, toast, timeAgo, fmtCount, avatarHTML, linkify, ICON, openSheet, closeSheet, spinner } from './ui.js';
 import { LICENCES } from './store.js';
 import { ctx } from './ctx.js';
@@ -343,6 +344,10 @@ function mountEditor() {
   uploadState.editor = ed;
 }
 
+export function startCompose(mode, video) {
+  openCompose(mode, video, (res) => { openSheet('sheet-upload'); toCaption(res); });
+}
+
 async function posterFromBlob(blob) {
   return new Promise((resolve) => {
     const url = URL.createObjectURL(blob);
@@ -391,7 +396,7 @@ async function toCaption(res) {
       <button class="btn ghost" id="up-back">رجوع للتعديل</button>
     </div>`;
   $('#up-publish').addEventListener('click', publish);
-  $('#up-back').addEventListener('click', () => startEdit(uploadState.file));
+  $('#up-back').addEventListener('click', () => (uploadState.file ? startEdit(uploadState.file) : renderUpload()));
 }
 
 function startPreview(file) {
@@ -467,7 +472,7 @@ async function publish() {
   const btn = $('#up-publish');
   const status = $('#up-status');
   const prog = $('#up-progress');
-  if (!uploadState.file) return;
+  if (!uploadState.blob && !uploadState.file) return;
   btn.disabled = true;
   status.textContent = 'بيرفع...';
   status.classList.remove('err');

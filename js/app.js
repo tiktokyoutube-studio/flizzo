@@ -1,11 +1,11 @@
 // app.js — shell: boot, navigation, feed, comments/share/why sheets
 import { $, $$, h, esc, toast, timeAgo, fmtCount, avatarHTML, linkify, ICON, openSheet, closeSheet, closeAllSheets, spinner } from './ui.js';
-import { makeStore, LICENCES } from './store.js?v=1.5.0';
+import { makeStore, LICENCES } from './store.js?v=1.5.1';
 import { rank, followingFeed } from './recs.js';
 import { ctx } from './ctx.js';
 import { openSoundSheet } from './sounds.js';
 import { openReport } from './reports.js';
-import * as screens from './screens.js?v=1.5.0';
+import * as screens from './screens.js?v=1.5.1';
 
 const S = ctx.state;
 const screensEl = ['feed', 'profile', 'search', 'tag', 'notify', 'saved', 'me'];
@@ -394,7 +394,13 @@ function openShare(videoId) {
       <button class="share-item" data-share="whatsapp"><span class="si-ic">${ICON.comment}</span>واتساب</button>
       <button class="share-item" data-share="download"><span class="si-ic">${ICON.download}</span>تحميل</button>
     </div>
+    <div class="cmp-actions">
+      <button class="btn dark" id="sh-duet">دويت</button>
+      <button class="btn dark" id="sh-stitch">ستيتش</button>
+    </div>
     <div class="share-note">${esc(localNote)}</div>`;
+  body.querySelector('#sh-duet').addEventListener('click', () => { closeSheet('sheet-share'); screens.startCompose('duet', v); });
+  body.querySelector('#sh-stitch').addEventListener('click', () => { closeSheet('sheet-share'); screens.startCompose('stitch', v); });
   body.querySelector('[data-share="copy"]').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(url); toast('الرابط اتنسخ'); }
     catch { toast('مش قادر أنسخ، اختار الرابط يدوي: ' + url, 4000); }

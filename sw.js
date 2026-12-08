@@ -1,8 +1,8 @@
 // sw.js — offline shell for Flizzo
-const CACHE = 'flizzo-v6';
+const CACHE = 'flizzo-v7';
 const SHELL = [
   './', 'index.html', 'css/style.css',
-  'js/app.js', 'js/screens.js', 'js/store.js', 'js/db.js', 'js/ui.js', 'js/recs.js', 'js/ctx.js', 'js/config.js', 'js/messages.js', 'js/reports.js', 'js/analytics.js', 'js/sounds.js', 'js/editor.js',
+  'js/app.js', 'js/screens.js', 'js/store.js', 'js/db.js', 'js/ui.js', 'js/recs.js', 'js/ctx.js', 'js/config.js', 'js/messages.js', 'js/reports.js', 'js/compose.js', 'js/analytics.js', 'js/sounds.js', 'js/editor.js',
   'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'favicon.png'
 ];
 
