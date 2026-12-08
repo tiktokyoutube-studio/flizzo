@@ -483,9 +483,13 @@ export class SupabaseStore extends RemoteStore {
       return !!want && !!mine && mine === want;
     },
     list: async () => (await this.api('/rest/v1/admin_reports?select=id,created_at,target_type,target_id,reason,handled,reporter&order=created_at.desc&limit=100')) || [],
-    setHandled: (id, handled = true) => this.api(`/rest/v1/reports?id=eq.${id}`, {
-      method: 'PATCH', prefer: 'return=minimal', body: { handled }
-    })
+    setHandled: async (id, handled = true) => {
+      const rows = await this.api(`/rest/v1/reports?id=eq.${id}`, {
+        method: 'PATCH', prefer: 'return=representation', body: { handled }
+      });
+      if (!Array.isArray(rows) || !rows.length) throw new Error('الحساب ده مش مسموح له يعدّل البلاغ');
+      return rows[0];
+    }
   };
 
   async persistEvent(e) {

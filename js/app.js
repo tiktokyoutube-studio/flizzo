@@ -1,11 +1,11 @@
 // app.js — shell: boot, navigation, feed, comments/share/why sheets
 import { $, $$, h, esc, toast, timeAgo, fmtCount, avatarHTML, linkify, ICON, openSheet, closeSheet, closeAllSheets, spinner } from './ui.js';
-import { makeStore, LICENCES } from './store.js?v=1.6.0';
+import { makeStore, LICENCES } from './store.js?v=1.6.1';
 import { rank, followingFeed } from './recs.js';
 import { ctx } from './ctx.js';
 import { openSoundSheet } from './sounds.js';
 import { openReport } from './reports.js';
-import * as screens from './screens.js?v=1.6.0';
+import * as screens from './screens.js?v=1.6.1';
 
 const S = ctx.state;
 const screensEl = ['feed', 'profile', 'search', 'tag', 'notify', 'saved', 'me'];

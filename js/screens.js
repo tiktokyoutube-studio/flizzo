@@ -1,5 +1,5 @@
 // screens.js — profile, search, hashtag, notifications, saved, me, upload, auth
-import { Editor } from './editor.js?v=1.6.0';
+import { Editor } from './editor.js?v=1.6.1';
 import { soundsOf, videoStats } from './analytics.js';
 import { takePendingSound } from './sounds.js';
 import { openMessages, messageUser } from './messages.js';
